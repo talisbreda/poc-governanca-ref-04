@@ -5,6 +5,9 @@ O estado nunca é guardado em coluna mutável: ele é derivado da trilha de evid
 from transitions import Machine
 
 ESTADOS = ["criada", "em_aprovacao", "aprovada", "executada", "recusada", "expirada"]
+
+# Campos da piso-v2 em operacao_criada. Eventos piso-v1 não os têm e seguem as regras antigas.
+CAMPOS_V2 = ("codigo_operacao", "nivel_piso", "nivel_final", "vagas", "serventia_titular")
 NAO_TERMINAIS = ["criada", "em_aprovacao", "aprovada"]
 
 TRANSICOES = [
@@ -35,6 +38,8 @@ class Operacao:
             for k in ("hash_solicitacao", "hash_alvo", "versao_politica", "quorum_exigido",
                       "papeis_permitidos", "regras_acionadas", "solicitante_id", "prazo", "tipo_operacao"):
                 setattr(self, k, p[k])
+            for k in CAMPOS_V2:
+                setattr(self, k, p.get(k))
             self.hash_atual = p["hash_solicitacao"]
             self.historico_hashes.append(self.hash_atual)
         elif t == "conteudo_alterado":

@@ -27,7 +27,7 @@ Cada seção `###` é um commit (Conventional Commits, branch `ep3`). Ao fim de 
   - Spec ref: AC-02, D1
   - Done quando: `tests/test_politica.py` cobre naturalidade → OP-01/1, nome → OP-02/2, genitor → OP-03/3, cancelamento → OP-04/3, campos mistos → maior nível e as regras de preenchimento de vaga
 
-- [ ] TASK-05 — `criar_operacao` grava `codigo_operacao`, `nivel_piso`, `nivel_final`, `vagas`, `serventia_titular`; `Operacao` aceita eventos com e sem `vagas` (compatibilidade `piso-v1`)
+- [x] TASK-05 — `criar_operacao` grava `codigo_operacao`, `nivel_piso`, `nivel_final`, `vagas`, `serventia_titular`; `Operacao` aceita eventos com e sem `vagas` (compatibilidade `piso-v1`)
   - Spec ref: AC-03, AC-04
   - Done quando: teste com ledger contendo eventos v1 e v2 reconstrói as duas operações e passa na verificação
 

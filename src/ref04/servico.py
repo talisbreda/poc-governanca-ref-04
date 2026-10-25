@@ -111,7 +111,12 @@ class Servico:
         id_op = str(uuid.uuid4())
         conteudo = self._montar_conteudo(id_op, e, solicitante["id"])
         alvo = self._alvo_valido(conteudo)
-        pol = politica.avaliar(conteudo)
+        pol = politica.classificar(conteudo)
+        nivel_final = pol["nivel_piso"]
+        vagas = politica.vagas_do_nivel(nivel_final)
+        pol.update(nivel_final=nivel_final, vagas=vagas, quorum_exigido=len(vagas),
+                   papeis_permitidos=sorted({p for v in vagas for p in v["papeis"]}),
+                   serventia_titular=alvo.get("id_serventia"))
         agora = self.relogio()
         with self.conn.transaction():
             self.conn.execute("INSERT INTO solicitacoes VALUES (%s,%s,%s)", (id_op, Jsonb(conteudo), iso(agora)))
@@ -247,6 +252,8 @@ class Servico:
         return {"id_operacao": id_op, "estado": op.state, "tipo_operacao": op.tipo_operacao,
                 "conteudo": conteudo, "hash_solicitacao": op.hash_atual, "alvo": alvo,
                 "hash_alvo": op.hash_alvo, "versao_politica": op.versao_politica, "audiencia": self.audiencia,
+                "codigo_operacao": op.codigo_operacao, "nivel_piso": op.nivel_piso, "nivel_final": op.nivel_final,
+                "vagas": op.vagas,
                 "quorum_exigido": op.quorum_exigido, "aprovacoes": sorted(op.aprovacoes),
                 "faltam": max(0, op.quorum_exigido - len(op.aprovacoes)) if op.state in NAO_TERMINAIS else 0,
                 "justificativa_quorum": op.regras_acionadas, "papeis_permitidos": op.papeis_permitidos,
