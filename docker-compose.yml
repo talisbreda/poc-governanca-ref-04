@@ -1,0 +1,30 @@
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: ref04
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d ref04"]
+      interval: 2s
+      retries: 20
+
+  app:
+    build: .
+    env_file: .env
+    environment:
+      REF04_DSN: postgresql://ref04_app:ref04@db/ref04
+      REF04_DSN_ADMIN: postgresql://postgres:postgres@db/ref04
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./chaves:/app/chaves
+    command: >
+      sh -c "python -m ref04.migracao &&
+             python -m ref04.carga --snapshot $${REF04_SNAPSHOT:-dados/snapshot_exemplo.json} &&
+             uvicorn ref04.api:criar_app_env --factory --host 0.0.0.0 --port 8000"

@@ -1,0 +1,58 @@
+# Contexto do Projeto: ref04-governanca
+**Inicializado em:** 2026-10-25
+
+PoC individual REF-04 (INE5448, UFSC, 2026-2): gateway de governança para operações sensíveis do Registro Eletrônico Federado (REF). Exige quórum M-de-N com aprovações assinadas (Ed25519) vinculadas ao hash canônico do conteúdo e mantém um ledger de evidências encadeado e verificável de forma independente. Contexto completo, decisões de desenho e requisitos (RF, RS, RIA, RNF) em `handoff.md` e `relatorio/relatorio.html`.
+
+## Stack
+- Python 3.12: linguagem de todo o serviço, CLI e verificador
+- FastAPI 0.143 + Pydantic 2: API HTTP e validação de entrada
+- transitions 0.9: máquina de estados da operação
+- PostgreSQL 16 + psycopg 3: registro local, solicitações, aprovadores e ledger
+- cryptography (Ed25519) + SHA-256: assinaturas e hashes; nenhuma primitiva própria
+- PyJWT (HS256): identidade de desenvolvimento
+- httpx: cliente da API do REF (leitura) e da API do gateway (CLI)
+- pytest 9: testes contra Postgres real
+- Docker Compose: banco, migração, carga e API em um comando
+
+## Estrutura de Diretórios
+- `src/ref04/` — código do gateway, CLI do aprovador e verificador
+- `sql/` — papéis e esquema (ledger com privilégios e triggers append-only)
+- `tests/` — suíte normal e adversarial (conftest com relógio controlável)
+- `scripts/` — `demo.py` (demo automática), `ao_vivo.sh` (atalhos da demo ao vivo), `snapshot_ref.py` (captura da API)
+- `dados/` — `snapshot_exemplo.json` (3 atos fictícios no formato AtoNoDetalhe)
+- `evidencias/` — saídas de testes e demo usadas no relatório
+- `docs/` — fluxo do código, guia e colinha da demo
+- `relatorio/` — relatório cumulativo (HTML → PDF via Chrome headless)
+- `specs/` — specs do framework BRY
+
+## Features Implementadas
+- Política `piso-v1`: quórum 1 ou 2 por tipo de operação e campos afetados (atributos verificados)
+- Criação e alteração de operação; alteração invalida aprovações anteriores
+- Envelope assinado no cliente (11 campos) e validação em 14 checagens na decisão
+- Execução atômica no registro local com reverificação de conteúdo, aprovações e alvo
+- Ledger com hash chain assinada pelo serviço; tentativas bloqueadas registradas
+- Estado da operação reconstruído a partir dos eventos
+- Verificador independente sobre ledger exportado (JSON Lines)
+- Visões operacional e de auditoria (JSON)
+- Executor plugável: `ExecutorLocal` (padrão) e `ExecutorApiRef` (extensão)
+- Carga de atos por snapshot ou API do REF (somente leitura)
+
+## Convenções e Padrões
+- Código, nomes e mensagens em português, sem acentos em identificadores (`registrar_decisao`, `hash_alvo`)
+- Regras de governança violadas levantam `Bloqueio(motivo)`; a API devolve 409 e o motivo vai para o ledger
+- Tudo que vai para hash passa por `canonico.py` (chaves ordenadas, sem floats)
+- Relógio injetável nos serviços; testes controlam o tempo
+- Testes contra Postgres real; mocks só para a API externa (`httpx.MockTransport`)
+- Dados pessoais fora do ledger; ledger só com hashes e metadados
+- Textos para o aluno sem travessões
+
+## Arquivos Chave
+- `src/ref04/servico.py` — criar, alterar, decidir, executar; visões
+- `src/ref04/ledger.py` — anexar eventos encadeados e assinados
+- `src/ref04/verificador.py` — verificação independente do ledger
+- `src/ref04/operacao.py` — máquina de estados derivada dos eventos
+- `src/ref04/politica.py` — piso de regras versionado
+- `src/ref04/cli.py` — CLI do aprovador (confere hashes e assina)
+- `src/ref04/api.py` — rotas FastAPI e autenticação JWT
+- `sql/001_esquema.sql` — tabelas, triggers e privilégios
+- `handoff.md` — contexto consolidado e decisões de desenho

@@ -1,0 +1,264 @@
+"""Serviço de governança: criação, decisão (aprovação/recusa) e execução de operações."""
+import copy
+import uuid
+from datetime import timedelta
+
+from psycopg.types.json import Jsonb
+
+from . import politica, registro
+from .canonico import canonico, hash_canonico
+from .cripto import publica_b64, verificar
+from .ledger import Ledger
+from .modelos import AprovadorEntrada, DecisaoEntrada, SolicitacaoEntrada
+from .operacao import NAO_TERMINAIS, Operacao
+from .tempo import agora_utc, de_iso, iso
+
+VALIDADE_MAXIMA_ENVELOPE = timedelta(hours=24)
+TOLERANCIA_RELOGIO = timedelta(minutes=2)
+PRAZO_OPERACAO = timedelta(days=7)
+
+
+class Bloqueio(Exception):
+    """Tentativa recusada por uma regra de governança. O motivo vai para o ledger."""
+
+    def __init__(self, motivo: str, detalhe: str = ""):
+        super().__init__(motivo)
+        self.motivo, self.detalhe = motivo, detalhe
+
+
+class NaoEncontrado(Exception):
+    pass
+
+
+def ref_alvo(matricula: str) -> str:
+    """Identificador pseudônimo do ato, para o ledger não carregar a matrícula."""
+    return hash_canonico({"ref04_alvo": matricula})[:32]
+
+
+class Servico:
+    def __init__(self, conn, chave_servico, executor, audiencia="ref04-gateway", relogio=agora_utc):
+        self.conn = conn
+        self.chave_servico = chave_servico
+        self.ledger = Ledger(chave_servico, relogio)
+        self.executor = executor
+        self.audiencia = audiencia
+        self.relogio = relogio
+
+    @property
+    def chave_publica_servico(self) -> str:
+        return publica_b64(self.chave_servico)
+
+    # ---------- utilidades ----------
+    def _operacao(self, id_operacao) -> Operacao:
+        try:
+            return Operacao.reconstruir(id_operacao, self.ledger.eventos(self.conn, id_operacao))
+        except LookupError:
+            raise NaoEncontrado(id_operacao)
+
+    def _conteudo(self, id_operacao, bloquear=False) -> dict:
+        sql = "SELECT conteudo FROM solicitacoes WHERE id_operacao = %s" + (" FOR UPDATE" if bloquear else "")
+        linha = self.conn.execute(sql, (id_operacao,)).fetchone()
+        if not linha:
+            raise NaoEncontrado(id_operacao)
+        return linha["conteudo"]
+
+    def _registrar_pos_bloqueio(self, id_operacao, b: Bloqueio, ator: str):
+        """Gravado em transação própria, depois do rollback da tentativa.
+        Expiração vira evento de estado; os demais motivos, tentativa bloqueada."""
+        try:
+            with self.conn.transaction():
+                if b.motivo == "operacao_expirada":
+                    self.ledger.anexar(self.conn, "operacao_expirada", id_operacao, {})
+                else:
+                    self.ledger.anexar(self.conn, "tentativa_bloqueada", id_operacao,
+                                       {"motivo": b.motivo, "detalhe": b.detalhe, "ator": ator})
+        except Exception:
+            pass  # operação inexistente: nada a registrar
+
+    # ---------- aprovadores ----------
+    def registrar_aprovador(self, a: AprovadorEntrada, por: str):
+        with self.conn.transaction():
+            self.conn.execute(
+                "INSERT INTO aprovadores (id, nome, papel, serventia, chave_publica) VALUES (%s,%s,%s,%s,%s)",
+                (a.id, a.nome, a.papel, a.serventia, a.chave_publica))
+            self.ledger.anexar(self.conn, "aprovador_registrado", None,
+                               {"aprovador_id": a.id, "papel": a.papel, "serventia": a.serventia,
+                                "chave_publica": a.chave_publica, "registrado_por": por})
+
+    def _aprovador(self, id_aprovador):
+        return self.conn.execute("SELECT * FROM aprovadores WHERE id = %s AND ativo", (id_aprovador,)).fetchone()
+
+    # ---------- operações ----------
+    def _montar_conteudo(self, id_operacao, e: SolicitacaoEntrada, solicitante_id) -> dict:
+        return {"versao": 1, "id_operacao": id_operacao, "tipo_operacao": e.tipo_operacao,
+                "matricula": e.matricula, "alteracoes": [a.model_dump() for a in e.alteracoes],
+                "finalidade": e.finalidade, "justificativa": e.justificativa,
+                "solicitante_id": solicitante_id}
+
+    def _alvo_valido(self, conteudo) -> dict:
+        alvo = self.executor.estado_alvo(self.conn, conteudo["matricula"])
+        if alvo is None:
+            raise NaoEncontrado(f"ato {conteudo['matricula']}")
+        try:
+            registro.aplicar(alvo, conteudo)   # ensaio: os campos existem e a operação faz sentido
+        except registro.CampoInvalido as ex:
+            raise Bloqueio("operacao_invalida", str(ex))
+        return alvo
+
+    def criar_operacao(self, e: SolicitacaoEntrada, solicitante: dict) -> dict:
+        if solicitante["papel"] not in politica.PAPEIS_SOLICITANTES:
+            raise Bloqueio("papel_nao_pode_solicitar")
+        id_op = str(uuid.uuid4())
+        conteudo = self._montar_conteudo(id_op, e, solicitante["id"])
+        alvo = self._alvo_valido(conteudo)
+        pol = politica.avaliar(conteudo)
+        agora = self.relogio()
+        with self.conn.transaction():
+            self.conn.execute("INSERT INTO solicitacoes VALUES (%s,%s,%s)", (id_op, Jsonb(conteudo), iso(agora)))
+            self.ledger.anexar(self.conn, "operacao_criada", id_op, {
+                "hash_solicitacao": hash_canonico(conteudo), "hash_alvo": hash_canonico(alvo),
+                "ref_alvo": ref_alvo(e.matricula), "tipo_operacao": e.tipo_operacao,
+                "campos": [a.campo for a in e.alteracoes], "solicitante_id": solicitante["id"],
+                "solicitante_papel": solicitante["papel"], "prazo": iso(agora + PRAZO_OPERACAO), **pol})
+        return self.visao_operacional(id_op)
+
+    def alterar_conteudo(self, id_op, e: SolicitacaoEntrada, solicitante: dict) -> dict:
+        op = self._operacao(id_op)
+        if solicitante["id"] != op.solicitante_id:
+            raise Bloqueio("somente_o_solicitante_altera")
+        if op.state not in NAO_TERMINAIS:
+            raise Bloqueio(f"estado_invalido:{op.state}")
+        if e.tipo_operacao != op.tipo_operacao:
+            raise Bloqueio("tipo_de_operacao_imutavel")
+        conteudo = self._montar_conteudo(id_op, e, solicitante["id"])
+        alvo = self._alvo_valido(conteudo)
+        if hash_canonico(alvo) != op.hash_alvo:
+            raise Bloqueio("alvo_alterado")
+        with self.conn.transaction():
+            self.conn.execute("UPDATE solicitacoes SET conteudo = %s, atualizado_em = %s WHERE id_operacao = %s",
+                              (Jsonb(conteudo), iso(self.relogio()), id_op))
+            self.ledger.anexar(self.conn, "conteudo_alterado", id_op, {
+                "hash_anterior": op.hash_atual, "hash_novo": hash_canonico(conteudo),
+                "campos": [a.campo for a in e.alteracoes], "aprovacoes_invalidadas": sorted(op.aprovacoes)})
+        return self.visao_operacional(id_op)
+
+    # ---------- decisões ----------
+    def _validar_envelope(self, op: Operacao, d: DecisaoEntrada):
+        env = d.envelope
+        aprovador = self._aprovador(env.aprovador_id)
+        if not aprovador:
+            raise Bloqueio("aprovador_desconhecido")
+        if not verificar(aprovador["chave_publica"], canonico(env.model_dump()), d.assinatura):
+            raise Bloqueio("assinatura_invalida")
+        if env.id_operacao != op.id:
+            raise Bloqueio("envelope_de_outra_operacao")
+        if self.ledger.nonce_usado(self.conn, env.nonce):
+            raise Bloqueio("replay", "nonce já utilizado")
+        if env.audiencia != self.audiencia:
+            raise Bloqueio("audiencia_incorreta")
+        if env.versao_politica != op.versao_politica:
+            raise Bloqueio("versao_politica_divergente")
+        if env.hash_solicitacao != op.hash_atual:
+            raise Bloqueio("conteudo_divergente", "o envelope assina outra versão da solicitação")
+        if env.hash_alvo != op.hash_alvo:
+            raise Bloqueio("alvo_divergente")
+        agora, emitido, expira = self.relogio(), de_iso(env.emitido_em), de_iso(env.expira_em)
+        if expira <= agora:
+            raise Bloqueio("envelope_expirado")
+        if emitido > agora + TOLERANCIA_RELOGIO:
+            raise Bloqueio("emitido_no_futuro")
+        if expira - emitido > VALIDADE_MAXIMA_ENVELOPE:
+            raise Bloqueio("validade_excessiva")
+        if env.aprovador_id == op.solicitante_id:
+            raise Bloqueio("solicitante_nao_pode_aprovar")
+        if aprovador["papel"] not in op.papeis_permitidos:
+            raise Bloqueio("papel_inadequado")
+        if env.aprovador_id in op.aprovacoes:
+            raise Bloqueio("aprovador_repetido")
+        if op.state not in ("criada", "em_aprovacao"):
+            raise Bloqueio(f"estado_invalido:{op.state}")
+
+    def registrar_decisao(self, id_op, d: DecisaoEntrada) -> dict:
+        try:
+            with self.conn.transaction():
+                self.conn.execute("SELECT pg_advisory_xact_lock(%s)", (4004,))  # serializa decisões
+                op = self._operacao(id_op)
+                if op.state in NAO_TERMINAIS and self.relogio() > de_iso(op.prazo):
+                    raise Bloqueio("operacao_expirada")
+                self._validar_envelope(op, d)
+                alvo = self.executor.estado_alvo(self.conn, self._conteudo(id_op)["matricula"])
+                if hash_canonico(alvo) != op.hash_alvo:
+                    raise Bloqueio("alvo_alterado", "o ato mudou desde a criação da operação")
+                tipo = "aprovacao_registrada" if d.envelope.decisao == "aprova" else "recusa_registrada"
+                self.ledger.anexar(self.conn, tipo, id_op,
+                                   {"envelope": d.envelope.model_dump(), "assinatura": d.assinatura})
+        except Bloqueio as b:
+            self._registrar_pos_bloqueio(id_op, b, d.envelope.aprovador_id)
+            raise
+        return self.visao_operacional(id_op)
+
+    # ---------- execução ----------
+    def _aprovacoes_vigentes(self, op: Operacao, conteudo_hash: str) -> list[dict]:
+        """Reconfere, no momento da execução, cada aprovação contada pela máquina de estados."""
+        agora, vigentes = self.relogio(), []
+        for ap in op.aprovacoes.values():
+            env = ap["envelope"]
+            aprovador = self._aprovador(env["aprovador_id"])
+            if (aprovador and verificar(aprovador["chave_publica"], canonico(env), ap["assinatura"])
+                    and env["hash_solicitacao"] == conteudo_hash and de_iso(env["expira_em"]) > agora):
+                vigentes.append(ap)
+        return vigentes
+
+    def executar(self, id_op, executor_usuario: dict) -> dict:
+        try:
+            with self.conn.transaction():
+                self.conn.execute("SELECT pg_advisory_xact_lock(%s)", (4004,))
+                conteudo = self._conteudo(id_op, bloquear=True)
+                op = self._operacao(id_op)
+                if op.state in NAO_TERMINAIS and self.relogio() > de_iso(op.prazo):
+                    raise Bloqueio("operacao_expirada")
+                if op.state != "aprovada":
+                    raise Bloqueio(f"estado_invalido:{op.state}")
+                h = hash_canonico(conteudo)
+                if h != op.hash_atual:
+                    raise Bloqueio("conteudo_adulterado", "conteúdo armazenado não confere com o aprovado")
+                vigentes = self._aprovacoes_vigentes(op, h)
+                if len(vigentes) < op.quorum_exigido:
+                    raise Bloqueio("quorum_insuficiente_na_execucao",
+                                   f"{len(vigentes)} de {op.quorum_exigido} aprovações vigentes")
+                alvo = self.executor.estado_alvo(self.conn, conteudo["matricula"], bloquear=True)
+                if hash_canonico(alvo) != op.hash_alvo:
+                    raise Bloqueio("alvo_alterado", "o ato mudou depois das aprovações")
+                novo = self.executor.aplicar(self.conn, conteudo, chave_idempotencia=id_op)
+                self.ledger.anexar(self.conn, "operacao_executada", id_op, {
+                    "hash_solicitacao": h, "hash_alvo_antes": op.hash_alvo, "hash_alvo_depois": hash_canonico(novo),
+                    "aprovadores": sorted(a["envelope"]["aprovador_id"] for a in vigentes),
+                    "executado_por": executor_usuario["id"]})
+        except Bloqueio as b:
+            self._registrar_pos_bloqueio(id_op, b, executor_usuario["id"])
+            raise
+        return self.visao_operacional(id_op)
+
+    # ---------- visões ----------
+    def visao_operacional(self, id_op) -> dict:
+        op = self._operacao(id_op)
+        conteudo = self._conteudo(id_op)
+        alvo = self.executor.estado_alvo(self.conn, conteudo["matricula"])
+        return {"id_operacao": id_op, "estado": op.state, "tipo_operacao": op.tipo_operacao,
+                "conteudo": conteudo, "hash_solicitacao": op.hash_atual, "alvo": alvo,
+                "hash_alvo": op.hash_alvo, "versao_politica": op.versao_politica, "audiencia": self.audiencia,
+                "quorum_exigido": op.quorum_exigido, "aprovacoes": sorted(op.aprovacoes),
+                "faltam": max(0, op.quorum_exigido - len(op.aprovacoes)) if op.state in NAO_TERMINAIS else 0,
+                "justificativa_quorum": op.regras_acionadas, "papeis_permitidos": op.papeis_permitidos,
+                "prazo": op.prazo, "tentativas_bloqueadas": len(op.bloqueios)}
+
+    def visao_auditoria(self, id_op) -> dict:
+        eventos = self.ledger.eventos(self.conn, id_op)
+        if not eventos:
+            raise NaoEncontrado(id_op)
+        op = Operacao.reconstruir(id_op, eventos)
+        return {"id_operacao": id_op, "estado_reconstruido": op.state,
+                "versoes_do_conteudo": op.historico_hashes, "eventos": eventos}
+
+    def exportar_ledger(self) -> list[dict]:
+        return self.ledger.eventos(self.conn)

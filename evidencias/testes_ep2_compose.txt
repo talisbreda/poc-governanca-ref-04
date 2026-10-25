@@ -1,0 +1,39 @@
+# Suíte executada em 13/10/2026 12:29 no Docker Compose (Postgres 16), máquina local
+============================= test session starts ==============================
+platform linux -- Python 3.12.15, pytest-9.1.1, pluggy-1.6.0 -- /usr/local/bin/python3.12
+cachedir: .pytest_cache
+rootdir: /app
+configfile: pyproject.toml
+testpaths: tests
+plugins: anyio-4.15.1
+collecting ... collected 27 items
+
+tests/test_adversarial.py::test_alteracao_do_conteudo_entre_aprovacoes_invalida_a_anterior PASSED [  3%]
+tests/test_adversarial.py::test_adulteracao_direta_no_banco_bloqueia_a_execucao PASSED [  7%]
+tests/test_adversarial.py::test_replay_da_mesma_aprovacao PASSED         [ 11%]
+tests/test_adversarial.py::test_aprovacao_reutilizada_em_outra_operacao PASSED [ 14%]
+tests/test_adversarial.py::test_solicitante_nao_aprova_o_proprio_pedido[carla-solicitante_nao_pode_aprovar] PASSED [ 18%]
+tests/test_adversarial.py::test_papel_inadequado PASSED                  [ 22%]
+tests/test_adversarial.py::test_mesmo_aprovador_duas_vezes PASSED        [ 25%]
+tests/test_adversarial.py::test_assinatura_forjada PASSED                [ 29%]
+tests/test_adversarial.py::test_aprovacao_expira_antes_da_execucao PASSED [ 33%]
+tests/test_adversarial.py::test_versao_de_politica_divergente PASSED     [ 37%]
+tests/test_adversarial.py::test_ato_alterado_entre_aprovacao_e_execucao PASSED [ 40%]
+tests/test_adversarial.py::test_cli_recusa_assinar_se_o_servidor_mentir_o_hash PASSED [ 44%]
+tests/test_adversarial.py::test_operacao_expira_pelo_prazo PASSED        [ 48%]
+tests/test_adversarial.py::test_papel_da_aplicacao_nao_altera_nem_apaga_eventos PASSED [ 51%]
+tests/test_adversarial.py::test_trigger_bloqueia_ate_o_administrador PASSED [ 55%]
+tests/test_adversarial.py::test_superusuario_edita_evento_e_o_verificador_detecta PASSED [ 59%]
+tests/test_adversarial.py::test_superusuario_remove_evento_do_meio PASSED [ 62%]
+tests/test_adversarial.py::test_superusuario_recalcula_hashes_mas_nao_tem_a_chave_do_servico PASSED [ 66%]
+tests/test_canonico.py::test_ordem_das_chaves_nao_altera_o_hash PASSED   [ 70%]
+tests/test_canonico.py::test_qualquer_mudanca_altera_o_hash PASSED       [ 74%]
+tests/test_canonico.py::test_float_e_rejeitado PASSED                    [ 77%]
+tests/test_canonico.py::test_utf8_sem_escape PASSED                      [ 81%]
+tests/test_executor_api.py::test_retificacao_vira_averbacao_estruturada_com_idempotencia PASSED [ 85%]
+tests/test_fluxo.py::test_caminho_feliz_um_aprovador PASSED              [ 88%]
+tests/test_fluxo.py::test_retificacao_de_nome_exige_quorum_2 PASSED      [ 92%]
+tests/test_fluxo.py::test_recusa_encerra_a_operacao PASSED               [ 96%]
+tests/test_fluxo.py::test_visao_de_auditoria_reconstroi_a_operacao PASSED [100%]
+
+============================== 27 passed in 5.24s ==============================

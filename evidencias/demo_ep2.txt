@@ -1,0 +1,59 @@
+/usr/local/lib/python3.12/dist-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+Aprovadores: ana (oficial), bruno (substituto). Solicitante: carla (escrevente).
+
+========================================================================
+1. Caminho feliz: retificação de atributo não identificador (quórum 1)
+========================================================================
+  carla cria a operação                                      -> estado=criada aprovações=[]/1
+  regras: R3: retificação de atributo não identificador exige 1 aprovação | R4: aprovador deve ter papel oficial ou substituto e ser distinto do solicitante
+  ana aprova (assina o envelope com sua chave local)         -> estado=aprovada aprovações=['ana']/1
+  carla executa                                              -> estado=executada aprovações=['ana']/1
+
+========================================================================
+2. Alteração do conteúdo entre as duas aprovações (quórum 2)
+========================================================================
+  carla pede retificação do NOME                             -> estado=criada aprovações=[]/2
+  ana aprova                                                 -> estado=em_aprovacao aprovações=['ana']/2
+  carla troca o nome depois da 1a aprovação                  -> estado=criada aprovações=[]/2
+  bruno aprova a versão que tinha visto antes                -> BLOQUEADO (conteudo_divergente)
+  tentativa de executar                                      -> BLOQUEADO (estado_invalido:criada)
+  ana aprova a versão nova                                   -> estado=em_aprovacao aprovações=['ana']/2
+  bruno aprova a versão nova                                 -> estado=aprovada aprovações=['ana', 'bruno']/2
+  execução                                                   -> estado=executada aprovações=['ana', 'bruno']/2
+
+========================================================================
+3. Replay, reutilização em outra operação e autoaprovação
+========================================================================
+  ana aprova                                                 -> estado=aprovada aprovações=['ana']/1
+  a mesma aprovação é reenviada                              -> BLOQUEADO (replay)
+  a aprovação é usada em outra operação                      -> BLOQUEADO (envelope_de_outra_operacao)
+  carla tenta aprovar o próprio pedido                       -> BLOQUEADO (solicitante_nao_pode_aprovar)
+
+========================================================================
+4. Insider com acesso ao banco altera o conteúdo já aprovado
+========================================================================
+  ana aprova                                                 -> estado=aprovada aprovações=['ana']/1
+  UPDATE direto em solicitacoes (valor aprovado trocado)
+  tentativa de executar                                      -> BLOQUEADO (conteudo_adulterado)
+
+========================================================================
+5. Integridade do ledger
+========================================================================
+  verificação: 22 eventos, íntegro=True
+  papel da aplicação tenta DELETE: InsufficientPrivilege
+  administrador tenta DELETE: trigger bloqueia (RaiseException)
+  superusuário desliga o trigger e troca quem executou a operação 1
+  verificação: íntegro=False
+    - conteúdo de seq 6 não confere com o hash registrado
+
+========================================================================
+Resumo
+========================================================================
+  22 eventos no ledger; 6 tentativas bloqueadas e registradas:
+    conteudo_adulterado: 1
+    conteudo_divergente: 1
+    envelope_de_outra_operacao: 1
+    estado_invalido:criada: 1
+    replay: 1
+    solicitante_nao_pode_aprovar: 1
