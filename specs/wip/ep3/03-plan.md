@@ -9,21 +9,21 @@ Cada seção `###` é um commit (Conventional Commits, branch `ep3`). Ao fim de 
 
 ### S0. Preparação
 
-- [ ] TASK-01 — Inicializar git no projeto, commit do estado da EP2 em `main` e criar a branch `ep3`
+- [x] TASK-01 — Inicializar git no projeto, commit do estado da EP2 em `main` e criar a branch `ep3`
   - Spec ref: AC-32 (rastreabilidade das entregas)
   - Done quando: `git log` mostra o commit da EP2; `.env`, `chaves/`, `chaves_aprovadores/`, `.venv/` e `exportado/` fora do versionamento
 
-- [ ] TASK-02 — Adicionar `scikit-learn==1.9.1`, `numpy==2.5.4` e `joblib==1.6.0` ao `pyproject.toml`; reconstruir a imagem e o `.venv`
+- [x] TASK-02 — Adicionar `scikit-learn==1.9.1`, `numpy==2.5.4` e `joblib==1.6.0` ao `pyproject.toml`; reconstruir a imagem e o `.venv`
   - Spec ref: D7
   - Done quando: `import sklearn` funciona no container e no `.venv`; 27 testes passando
 
 ### S1. Catálogo de operações críticas e política `piso-v2`
 
-- [ ] TASK-03 — Escrever `docs/operacoes-criticas.md` com OP-01 a OP-09, critérios, nível, vagas, justificativa e situação na PoC, incluindo a nota de que o corregedor é controle proposto
+- [x] TASK-03 — Escrever `docs/operacoes-criticas.md` com OP-01 a OP-09, critérios, nível, vagas, justificativa e situação na PoC, incluindo a nota de que o corregedor é controle proposto
   - Spec ref: AC-01
   - Done quando: documento com as 9 operações e os 3 critérios
 
-- [ ] TASK-04 — Reescrever `politica.py`: `VERSAO = "piso-v2"`, `CATALOGO`, `classificar()` por atributo exato, `vagas_do_nivel()` e `preencher_vaga()` (função pura reutilizada na decisão e no cadastro)
+- [x] TASK-04 — Reescrever `politica.py`: `VERSAO = "piso-v2"`, `CATALOGO`, `classificar()` por atributo exato, `vagas_do_nivel()` e `preencher_vaga()` (função pura reutilizada na decisão e no cadastro)
   - Spec ref: AC-02, D1
   - Done quando: `tests/test_politica.py` cobre naturalidade → OP-01/1, nome → OP-02/2, genitor → OP-03/3, cancelamento → OP-04/3, campos mistos → maior nível e as regras de preenchimento de vaga
 

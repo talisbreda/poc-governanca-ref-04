@@ -1,6 +1,6 @@
 # Spec Técnica: EP3, Desenvolvimento e Validação
 **Versão:** 1.0
-**Status:** approved
+**Status:** in progress
 **Spec funcional:** specs/wip/ep3/01-spec-functional.md
 
 ## Decisões de Arquitetura

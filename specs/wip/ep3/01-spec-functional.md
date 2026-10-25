@@ -1,6 +1,6 @@
 # Spec Funcional: EP3, Desenvolvimento e Validação
 **Versão:** 1.0
-**Status:** approved
+**Status:** in progress
 **Discovery:** specs/wip/ep3/discovery.md
 
 ## Contexto
