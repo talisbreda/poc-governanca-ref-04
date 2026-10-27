@@ -164,11 +164,20 @@ class Servico:
         return alvo
 
     def criar_operacao(self, e: SolicitacaoEntrada, solicitante: dict) -> dict:
+        try:
+            return self._criar_operacao(e, solicitante)
+        except Bloqueio as b:
+            self._registrar_pos_bloqueio(None, b, solicitante["id"])   # a operação ainda não existe
+            raise
+
+    def _criar_operacao(self, e: SolicitacaoEntrada, solicitante: dict) -> dict:
         if solicitante["papel"] not in politica.PAPEIS_SOLICITANTES:
             raise Bloqueio("papel_nao_pode_solicitar")
         id_op = str(uuid.uuid4())
         conteudo = self._montar_conteudo(id_op, e, solicitante["id"])
         alvo = self._alvo_valido(conteudo)
+        if solicitante.get("serventia") != alvo.get("id_serventia"):
+            raise Bloqueio("solicitante_fora_da_serventia", "só a serventia dona do ato solicita operações sobre ele")
         pol = politica.classificar(conteudo)
         nivel_final = pol["nivel_piso"]
         vagas = politica.vagas_do_nivel(nivel_final)
@@ -186,9 +195,18 @@ class Servico:
         return self.visao_operacional(id_op)
 
     def alterar_conteudo(self, id_op, e: SolicitacaoEntrada, solicitante: dict) -> dict:
+        try:
+            return self._alterar_conteudo(id_op, e, solicitante)
+        except Bloqueio as b:
+            self._registrar_pos_bloqueio(id_op, b, solicitante["id"])
+            raise
+
+    def _alterar_conteudo(self, id_op, e: SolicitacaoEntrada, solicitante: dict) -> dict:
         op = self._operacao(id_op)
         if solicitante["id"] != op.solicitante_id:
             raise Bloqueio("somente_o_solicitante_altera")
+        if op.serventia_titular and solicitante.get("serventia") != op.serventia_titular:
+            raise Bloqueio("solicitante_fora_da_serventia", "só a serventia dona do ato altera a solicitação")
         if op.state not in NAO_TERMINAIS:
             raise Bloqueio(f"estado_invalido:{op.state}")
         if e.tipo_operacao != op.tipo_operacao:
@@ -206,7 +224,8 @@ class Servico:
         return self.visao_operacional(id_op)
 
     # ---------- decisões ----------
-    def _validar_envelope(self, op: Operacao, d: DecisaoEntrada):
+    def _validar_envelope(self, op: Operacao, d: DecisaoEntrada) -> int | None:
+        """Valida a decisão e devolve o índice da vaga que ela ocupa (None em operações piso-v1)."""
         env = d.envelope
         aprovador = self._aprovador(env.aprovador_id)
         if not aprovador:
@@ -228,12 +247,24 @@ class Servico:
         self._validar_janela(env.emitido_em, env.expira_em, "envelope")
         if env.aprovador_id == op.solicitante_id:
             raise Bloqueio("solicitante_nao_pode_aprovar")
-        if aprovador["papel"] not in op.papeis_permitidos:
-            raise Bloqueio("papel_inadequado")
         if env.aprovador_id in op.aprovacoes:
             raise Bloqueio("aprovador_repetido")
+        vaga = self._vaga(op, aprovador)
         if op.state not in ("criada", "em_aprovacao"):
             raise Bloqueio(f"estado_invalido:{op.state}")
+        return vaga
+
+    @staticmethod
+    def _vaga(op: Operacao, aprovador: dict) -> int | None:
+        if op.vagas is None:   # piso-v1: só o papel permitido
+            if aprovador["papel"] not in op.papeis_permitidos:
+                raise Bloqueio("papel_inadequado")
+            return None
+        try:
+            return politica.preencher_vaga(op.vagas, op.vagas_ocupadas(), aprovador["papel"],
+                                           aprovador["serventia"], op.serventia_titular)
+        except politica.VagaIndisponivel as ex:
+            raise Bloqueio(ex.motivo)
 
     def registrar_decisao(self, id_op, d: DecisaoEntrada) -> dict:
         try:
@@ -242,13 +273,15 @@ class Servico:
                 op = self._operacao(id_op)
                 if op.state in NAO_TERMINAIS and self.relogio() > de_iso(op.prazo):
                     raise Bloqueio("operacao_expirada")
-                self._validar_envelope(op, d)
+                vaga = self._validar_envelope(op, d)
                 alvo = self.executor.estado_alvo(self.conn, self._conteudo(id_op)["matricula"])
                 if hash_canonico(alvo) != op.hash_alvo:
                     raise Bloqueio("alvo_alterado", "o ato mudou desde a criação da operação")
                 tipo = "aprovacao_registrada" if d.envelope.decisao == "aprova" else "recusa_registrada"
-                self.ledger.anexar(self.conn, tipo, id_op,
-                                   {"envelope": d.envelope.model_dump(), "assinatura": d.assinatura})
+                payload = {"envelope": d.envelope.model_dump(), "assinatura": d.assinatura}
+                if vaga is not None:
+                    payload["vaga"] = vaga
+                self.ledger.anexar(self.conn, tipo, id_op, payload)
         except Bloqueio as b:
             self._registrar_pos_bloqueio(id_op, b, d.envelope.aprovador_id)
             raise
@@ -256,15 +289,24 @@ class Servico:
 
     # ---------- execução ----------
     def _aprovacoes_vigentes(self, op: Operacao, conteudo_hash: str) -> list[dict]:
-        """Reconfere, no momento da execução, cada aprovação contada pela máquina de estados."""
+        """Reconfere, no momento da execução, cada aprovação contada pela máquina de estados:
+        aprovador ativo, assinatura, conteúdo, prazo e, na piso-v2, se ele ainda cabe na vaga."""
         agora, vigentes = self.relogio(), []
         for ap in op.aprovacoes.values():
             env = ap["envelope"]
             aprovador = self._aprovador(env["aprovador_id"])
             if (aprovador and verificar(aprovador["chave_publica"], canonico(env), ap["assinatura"])
-                    and env["hash_solicitacao"] == conteudo_hash and de_iso(env["expira_em"]) > agora):
+                    and env["hash_solicitacao"] == conteudo_hash and de_iso(env["expira_em"]) > agora
+                    and self._cabe_na_vaga(op, aprovador, ap.get("vaga"))):
                 vigentes.append(ap)
         return vigentes
+
+    @staticmethod
+    def _cabe_na_vaga(op: Operacao, aprovador: dict, vaga: int | None) -> bool:
+        if op.vagas is None:
+            return True
+        v = op.vagas[vaga]
+        return aprovador["papel"] in v["papeis"] and (not v["titular"] or aprovador["serventia"] == op.serventia_titular)
 
     def executar(self, id_op, executor_usuario: dict) -> dict:
         try:
@@ -274,6 +316,8 @@ class Servico:
                 op = self._operacao(id_op)
                 if op.state in NAO_TERMINAIS and self.relogio() > de_iso(op.prazo):
                     raise Bloqueio("operacao_expirada")
+                if op.state == "em_aprovacao" and op.vagas_pendentes() == ["corregedor"]:
+                    raise Bloqueio("corregedor_exigido", "nível 3: falta a aprovação do corregedor")
                 if op.state != "aprovada":
                     raise Bloqueio(f"estado_invalido:{op.state}")
                 h = hash_canonico(conteudo)
@@ -308,6 +352,7 @@ class Servico:
                 "vagas": op.vagas,
                 "quorum_exigido": op.quorum_exigido, "aprovacoes": sorted(op.aprovacoes),
                 "faltam": max(0, op.quorum_exigido - len(op.aprovacoes)) if op.state in NAO_TERMINAIS else 0,
+                "vagas_pendentes": op.vagas_pendentes(),
                 "justificativa_quorum": op.regras_acionadas, "papeis_permitidos": op.papeis_permitidos,
                 "prazo": op.prazo, "tentativas_bloqueadas": len(op.bloqueios)}
 

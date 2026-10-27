@@ -51,19 +51,19 @@ Cada seção `###` é um commit (Conventional Commits, branch `ep3`). Ao fim de 
 
 ### S3. Independência entre aprovadores e quórum 3
 
-- [ ] TASK-10 — `_validar_envelope` com vagas (`papel_inadequado`, `serventia_nao_titular`, `papel_ja_representado`); índice da vaga em `aprovacao_registrada`; `Operacao.quorum_atingido` por vagas; `_aprovacoes_vigentes` reconfere vaga e aprovador ativo
+- [x] TASK-10 — `_validar_envelope` com vagas (`papel_inadequado`, `serventia_nao_titular`, `papel_ja_representado`); índice da vaga em `aprovacao_registrada`; `Operacao.quorum_atingido` por vagas; `_aprovacoes_vigentes` reconfere vaga e aprovador ativo
   - Spec ref: AC-05, AC-06, AC-07
   - Done quando: `tests/test_independencia.py` cobre níveis 1, 2 e 3, aprovador de outra serventia, dois substitutos, corregedor em nível 1 ou 2 e aprovador desativado antes da execução
 
-- [ ] TASK-11 — Execução em `em_aprovacao` com vaga de corregedor pendente → `corregedor_exigido`; `vagas_pendentes` na visão operacional
+- [x] TASK-11 — Execução em `em_aprovacao` com vaga de corregedor pendente → `corregedor_exigido`; `vagas_pendentes` na visão operacional
   - Spec ref: AC-07
   - Done quando: teste de nível 3 sem corregedor recebe `corregedor_exigido`
 
-- [ ] TASK-12 — `solicitante_fora_da_serventia` em criar e alterar
+- [x] TASK-12 — `solicitante_fora_da_serventia` em criar e alterar
   - Spec ref: AC-08
   - Done quando: teste com escrevente de outra serventia bloqueado e registrado
 
-- [ ] TASK-13 — Ajustar os testes existentes cujo comportamento muda de propósito (genitor vira nível 3, cancelamento vira nível 3, composição por vagas)
+- [x] TASK-13 — Ajustar os testes existentes cujo comportamento muda de propósito (genitor vira nível 3, cancelamento vira nível 3, composição por vagas)
   - Spec ref: AC-32
   - Done quando: suíte completa passando; cada ajuste justificado no commit
 

@@ -23,7 +23,7 @@ NASC_2 = "11111101552026100001200000000022"
 SERVENTIA = "6ebd7bfa-0bbf-43a8-831e-7d8eb37915e1"   # dona dos atos do snapshot de exemplo
 OUTRA_SERVENTIA = "serventia-outra"
 # Aprovadores iniciais: id -> (papel, serventia)
-APROVADORES = {"ana": ("oficial", SERVENTIA), "bruno": ("substituto", SERVENTIA),
+APROVADORES = {"ana": ("oficial", SERVENTIA), "bruno": ("substituto", SERVENTIA), "edu": ("substituto", SERVENTIA),
                "carla": ("escrevente", SERVENTIA), "davi": ("oficial", OUTRA_SERVENTIA),
                "rui": ("corregedor", "corregedoria")}
 

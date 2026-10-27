@@ -29,8 +29,22 @@ class Operacao:
         Machine(model=self, states=ESTADOS, transitions=TRANSICOES, initial="criada",
                 auto_transitions=False)
 
+    def vagas_ocupadas(self) -> set[int]:
+        return {p["vaga"] for p in self.aprovacoes.values() if "vaga" in p}
+
+    def vagas_pendentes(self) -> list[str] | None:
+        """Papéis que ainda faltam, em ordem de vaga (None em operações piso-v1)."""
+        if self.vagas is None:
+            return None
+        if self.state not in NAO_TERMINAIS:
+            return []
+        ocupadas = self.vagas_ocupadas()
+        return [" ou ".join(v["papeis"]) for i, v in enumerate(self.vagas) if i not in ocupadas]
+
     def quorum_atingido(self) -> bool:
-        return len(self.aprovacoes) >= self.quorum_exigido
+        if self.vagas is None:   # piso-v1: contagem simples
+            return len(self.aprovacoes) >= self.quorum_exigido
+        return self.vagas_ocupadas() == set(range(len(self.vagas)))
 
     def aplicar_evento(self, ev: dict):
         t, p = ev["tipo"], ev["payload"]
