@@ -123,7 +123,7 @@ Cada seção `###` é um commit (Conventional Commits, branch `ep3`). Ao fim de 
 
 ### S9. Snapshot real da API do REF (P4)
 
-- [ ] TASK-25 — Rodar `scripts/snapshot_ref.py` com o token do aluno; corrigir a URL base se preciso; documentar em `evidencias/snapshot_ref.txt`
+- [ ] TASK-25 (adiada para a EP4: sem token da serventia no `.env`) — Rodar `scripts/snapshot_ref.py` com o token do aluno; corrigir a URL base se preciso; documentar em `evidencias/snapshot_ref.txt`
   - Spec ref: AC-31
   - Done quando: snapshot gerado ou resultado da tentativa documentado (depende do token no `.env`)
 
@@ -168,3 +168,4 @@ Corte por prazo, se necessário: S9 e S8 caem primeiro; em S7, só a regressão 
 ## Pendências registradas durante o build
 - **Remover a compatibilidade com a `piso-v1`** (pedido do aluno em 2026-10-26): nenhum dado real foi produzido sob a v1, então a política pode ser só a atual. Afeta `operacao.py` (`CAMPOS_V2`, ramos com `vagas is None`), `servico.py` (`_vaga`, `_cabe_na_vaga`, `_autorizar_leitura`) e o teste de ledger misto em `test_fluxo.py`. Fazer depois da EP3; o relatório já apresenta só a versão atual.
 - **Checkpoints periódicos** (achado da TASK-26): hoje o checkpoint sai só ao fim de cada operação ou sob demanda; eventos posteriores ao último checkpoint ficam fora da detecção de truncamento. Emitir também por intervalo de tempo reduz essa janela (candidato à EP4).
+- **Snapshot real da API do REF (TASK-25)** adiado para a EP4 em 2026-10-27, por decisão do aluno: o token da serventia ainda não está no `.env`. Já consta como pendência no relatório da EP3 (seção 16).
