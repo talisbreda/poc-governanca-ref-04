@@ -41,7 +41,8 @@ class VagaIndisponivel(ValueError):
         self.motivo = motivo
 
 
-def _codigo_do_campo(campo: str) -> str:
+def codigo_do_campo(campo: str) -> str:
+    """Código do catálogo para um campo de retificação, pelo atributo exato."""
     atributo = campo.rsplit(".", 1)[-1]
     indexado = _PAPEL_INDEXADO.match(campo)
     if (indexado and indexado["papel"] == "genitor") or campo.startswith("genitor.") or atributo == "filiacao":
@@ -64,7 +65,7 @@ def classificar(conteudo: dict) -> dict:
                 "regras_acionadas": [_regra("OP-04")]}
     campos_por_codigo: dict[str, list[str]] = {}
     for alteracao in conteudo["alteracoes"]:
-        campos_por_codigo.setdefault(_codigo_do_campo(alteracao["campo"]), []).append(alteracao["campo"])
+        campos_por_codigo.setdefault(codigo_do_campo(alteracao["campo"]), []).append(alteracao["campo"])
     codigos = sorted(campos_por_codigo, key=lambda c: (-CATALOGO[c]["nivel"], c))
     return {"versao_politica": VERSAO, "codigo_operacao": codigos[0], "nivel_piso": CATALOGO[codigos[0]]["nivel"],
             "regras_acionadas": [_regra(c, campos_por_codigo[c]) for c in codigos]}

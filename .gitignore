@@ -8,3 +8,4 @@ __pycache__/
 chaves_aprovadores/
 exportado/
 checkpoints/
+dados/solicitacoes_*.jsonl

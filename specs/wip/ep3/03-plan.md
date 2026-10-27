@@ -97,7 +97,7 @@ Cada seção `###` é um commit (Conventional Commits, branch `ep3`). Ao fim de 
 
 ### S6. Gerador de solicitações
 
-- [ ] TASK-20 — `ia/atributos.py` (vetor único de atributos) e `ia/gerador.py` (seed, sinais calculados, função latente documentada, partições)
+- [x] TASK-20 — `ia/atributos.py` (vetor único de atributos) e `ia/gerador.py` (seed, sinais calculados, função latente documentada, partições)
   - Spec ref: AC-22, AC-23, AC-24, AC-28
   - Done quando: `tests/test_ia.py` confere mesma seed → arquivo idêntico, seeds diferentes → arquivos diferentes, rótulo ≥ piso em 100%, elevações entre 15% e 30%, partições disjuntas e ausência de finalidade e justificativa no vetor
 
