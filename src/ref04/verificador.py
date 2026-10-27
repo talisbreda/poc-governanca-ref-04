@@ -31,7 +31,9 @@ class Relatorio:
 
 def verificar_cadeia(eventos: list[dict], chave_servico_b64: str, checkpoints: list[dict] | None = None) -> Relatorio:
     rel = Relatorio(eventos=len(eventos))
-    rel.problemas += verificar_checkpoints(eventos, checkpoints or [], chave_servico_b64)
+    for problema in verificar_checkpoints(eventos, checkpoints or [], chave_servico_b64):
+        if problema not in rel.problemas:   # checkpoints de mesmo tamanho repetiriam a mensagem
+            rel.problemas.append(problema)
     esperado, anterior, chaves = 1, GENESE, {}
     for ev in sorted(eventos, key=lambda e: e["seq"]):
         s = ev["seq"]

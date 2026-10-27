@@ -200,6 +200,7 @@ def test_deve_gravar_versao_e_explicacao_quando_o_modelo_treinado_esta_em_uso(am
 
     ia = _ia_do_evento(amb, op["id_operacao"])
     meta = json.loads((tmp_path / "modelos" / "metadados.json").read_text(encoding="utf-8"))
-    assert ia["versao_modelo"] == meta["sha256"][:16] and len(ia["explicacao"]) == 3
+    assert ia["versao_modelo"] == meta["sha256"][:16] and 1 <= len(ia["explicacao"]) <= 3
+    assert all(float(c["contribuicao"]) > 0 for c in ia["explicacao"])   # só fatores a favor da sugestão
     assert set(ia["sinais"]) == {"hora", "volume_24h", "rejeicoes_30d", "conflitos"}
     assert op["nivel_final"] >= op["nivel_piso"] and amb.verificacao()["integro"]

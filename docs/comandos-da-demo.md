@@ -15,16 +15,18 @@ reiniciar
 demo_automatica
 ```
 
-## Cena 1: cadastro dos aprovadores
+## Cena 1: cadastro governado
 
 ```bash
-cadastrar ana oficial
-cadastrar bruno substituto
-cadastrar carla escrevente
 ls -l chaves_aprovadores
+novo_aprovador eva substituto
+endossar eva ana
+cadastrar_aprovador eva ana
+endossar eva bruno; endossar eva rui
+cadastrar_aprovador eva ana bruno rui
 ```
 
-## Cena 2: caminho feliz e política
+## Cena 2: caminho feliz e catálogo
 
 ```bash
 criar registrado.naturalidade "Florianopolis/SC"
@@ -43,10 +45,7 @@ auditoria $OP
 ```
 
 ```bash
-aprovar $OP ana
-aprovar $OP bruno
-executar $OP
-auditoria $OP
+aprovar $OP ana; aprovar $OP bruno; executar $OP
 ```
 
 ## Cena 4: conteúdo trocado antes da segunda aprovação
@@ -59,11 +58,12 @@ revisar $OP
 aprovar $OP bruno
 ```
 
-## Cena 5: replay, reutilização e autoaprovação
+## Cena 5: outra serventia, replay, reutilização e autoaprovação
 
 ```bash
 OP_ANTERIOR=$OP
 criar dados_nascimento.hora_nascimento "08:45:00"
+aprovar $OP davi
 aprovar $OP ana
 reenviar $OP
 reenviar $OP $OP_ANTERIOR
@@ -78,32 +78,34 @@ executar $OP
 auditoria $OP
 ```
 
+## Cena 7: filiação exige o corregedor
+
+```bash
+criar "$GENITOR" "Marta Ficticia Sorensen Lima"
+aprovar $OP ana; aprovar $OP bruno
+executar $OP
+aprovar $OP rui; executar $OP
+```
+
 ## Extra: ato alterado depois do pedido
 
 ```bash
 criar registrado.naturalidade "Palhoca/SC";  OP_X=$OP
 criar dados_nascimento.tipo_parto "cesareo"
-aprovar $OP ana
-executar $OP
+aprovar $OP ana; executar $OP
 aprovar $OP_X bruno
 ```
 
-## Cena 7a: verificação e proteções do banco
+## Cena 8: ledger, checkpoints e verificador
 
 ```bash
 curl -s $API/ledger/verificacao | jq -c .
-psql_app   "DELETE FROM eventos"
-psql_admin "DELETE FROM eventos"
-```
-
-## Cena 7b: verificador independente
-
-```bash
+psql_app "DELETE FROM eventos"; psql_admin "DELETE FROM eventos"
+checkpoint
 exportar
 verificar
+prova 5
 ```
-
-## Cena 7c: adulteração do arquivo exportado
 
 ```bash
 jq -c 'if .tipo=="operacao_executada" then .payload.executado_por="ana" else . end' exportado/ledger.jsonl > exportado/editado.jsonl
@@ -111,22 +113,26 @@ verificar exportado/editado.jsonl
 ```
 
 ```bash
-sed '5d' exportado/ledger.jsonl > exportado/sem_evento.jsonl
-verificar exportado/sem_evento.jsonl
-```
-
-## Cena 7d: truncamento
-
-```bash
 head -n -2 exportado/ledger.jsonl > exportado/truncado.jsonl
 verificar exportado/truncado.jsonl
+ref04-verificador exportado/truncado.jsonl --chave-servico "$CHAVE_SERVICO"
 ```
 
-## Cena 7e: superusuário adultera o banco
+```bash
+insider_trunca 2
+curl -s $API/ledger/verificacao | jq -c .
+```
+
+## Cena 9: classificador de risco
 
 ```bash
-insider_ledger
-curl -s $API/ledger/verificacao | jq -c .
+reiniciar
+ativar_ia
+criar_como zeca registrado.naturalidade "Palhoca/SC"
+recusar $OP ana
+criar_como zeca dados_nascimento.tipo_parto "cesareo"
+recusar $OP ana
+criar_como zeca registrado.naturalidade "Biguacu/SC"
 ```
 
 ## Recomeçar

@@ -203,9 +203,9 @@ def test_deve_ser_integro_quando_ledger_e_checkpoints_nao_foram_alterados(ledger
 def test_deve_detectar_truncamento_quando_os_ultimos_eventos_sao_removidos(ledger):
     eventos, cps, chave = ledger
 
-    problemas = _problemas(eventos[:-2], cps, chave)
+    problemas = _problemas(eventos[:-2], cps + cps[-1:], chave)   # checkpoint repetido
 
-    assert any(p.startswith("truncamento") for p in problemas)
+    assert [p for p in problemas if p.startswith("truncamento")] == [problemas[0]]
     assert _problemas(eventos[:-2], [], chave) == []   # sem checkpoint, a cadeia restante parece íntegra
 
 

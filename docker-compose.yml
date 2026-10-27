@@ -17,6 +17,8 @@ services:
     environment:
       REF04_DSN: postgresql://ref04_app:ref04@db/ref04
       REF04_DSN_ADMIN: postgresql://postgres:postgres@db/ref04
+      # Diretório do modelo de risco; "sem-modelo" desliga a IA (só o piso). Ver scripts/ao_vivo.sh.
+      REF04_MODELO: ${REF04_MODELO_ATIVO:-modelos}
     depends_on:
       db:
         condition: service_healthy

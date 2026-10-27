@@ -1,0 +1,78 @@
+Bootstrap: ana (oficial) e bruno (substituto) da serventia titular, rui (corregedor), carla (escrevente, solicitante).
+
+============================================================================
+1. Caminho feliz: retificação de naturalidade (OP-01, nível 1)
+============================================================================
+  carla cria a operação                                        -> estado=criada aprovações=[]/1
+  regras: OP-01: retificação de atributo não identificador (registrado.naturalidade) exige nível 1
+  ana aprova (assina o envelope com sua chave local)           -> estado=aprovada aprovações=['ana']/1
+  carla executa                                                -> estado=executada aprovações=['ana']/1
+
+============================================================================
+2. Alteração do conteúdo entre as duas aprovações (OP-02, nível 2)
+============================================================================
+  carla pede retificação do NOME                               -> estado=criada aprovações=[]/2
+  ana aprova                                                   -> estado=em_aprovacao aprovações=['ana']/2
+  carla troca o nome depois da 1a aprovação                    -> estado=criada aprovações=[]/2
+  bruno aprova a versão que tinha visto antes                  -> BLOQUEADO (conteudo_divergente)
+  tentativa de executar                                        -> BLOQUEADO (estado_invalido:criada)
+  ana aprova a versão nova                                     -> estado=em_aprovacao aprovações=['ana']/2
+  bruno aprova a versão nova                                   -> estado=aprovada aprovações=['ana', 'bruno']/2
+  execução                                                     -> estado=executada aprovações=['ana', 'bruno']/2
+
+============================================================================
+3. Replay, reutilização, autoaprovação e papel fora da vaga
+============================================================================
+  ana aprova                                                   -> estado=aprovada aprovações=['ana']/1
+  a mesma aprovação é reenviada                                -> BLOQUEADO (replay)
+  a aprovação é usada em outra operação                        -> BLOQUEADO (envelope_de_outra_operacao)
+  carla tenta aprovar o próprio pedido                         -> BLOQUEADO (solicitante_nao_pode_aprovar)
+
+============================================================================
+4. Retificação de filiação exige o corregedor (OP-03, nível 3)
+============================================================================
+  carla pede retificação do nome do genitor                    -> estado=criada aprovações=[]/3
+  vagas pendentes: oficial, substituto, corregedor
+  ana (oficial) aprova                                         -> estado=em_aprovacao aprovações=['ana']/3
+  bruno (substituto) aprova                                    -> estado=em_aprovacao aprovações=['ana', 'bruno']/3
+  tentativa de executar sem o corregedor                       -> BLOQUEADO (corregedor_exigido)
+  rui (corregedor) aprova                                      -> estado=aprovada aprovações=['ana', 'bruno', 'rui']/3
+  execução                                                     -> estado=executada aprovações=['ana', 'bruno', 'rui']/3
+
+============================================================================
+5. Cadastro governado de aprovador (OP-05, nível 3)
+============================================================================
+  ana (oficial) tenta cadastrar eva só com o próprio endosso   -> BLOQUEADO (endossos_insuficientes)
+  cadastro com endossos de ana, bruno e rui                    -> cadastrado: eva
+
+============================================================================
+6. Insider com acesso ao banco altera o conteúdo já aprovado
+============================================================================
+  ana aprova                                                   -> estado=aprovada aprovações=['ana']/1
+  UPDATE direto em solicitacoes (valor aprovado trocado)
+  tentativa de executar                                        -> BLOQUEADO (conteudo_adulterado)
+
+============================================================================
+7. Integridade do ledger com checkpoints de Merkle
+============================================================================
+  ana emite checkpoint sob demanda: 31 eventos, raiz c64e6e473982d00e...
+  verificação: 31 eventos, 4 checkpoints, íntegro=True
+  papel da aplicação tenta DELETE: InsufficientPrivilege
+  administrador tenta DELETE: trigger bloqueia (RaiseException)
+  superusuário desliga o trigger e apaga os 3 últimos eventos (truncamento)
+  verificação: íntegro=False
+    - truncamento: o checkpoint cobre 31 eventos, o ledger tem 28
+
+============================================================================
+Resumo (antes do truncamento)
+============================================================================
+  31 eventos no ledger; 8 tentativas bloqueadas registradas:
+    conteudo_adulterado: 1
+    conteudo_divergente: 1
+    corregedor_exigido: 1
+    endossos_insuficientes: 1
+    envelope_de_outra_operacao: 1
+    estado_invalido:criada: 1
+    replay: 1
+    solicitante_nao_pode_aprovar: 1
+  checkpoints gravados fora do banco: 4 (exportado/checkpoints_demo/checkpoints.jsonl)

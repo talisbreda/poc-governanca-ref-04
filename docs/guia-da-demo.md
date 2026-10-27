@@ -1,13 +1,11 @@
 # Guia da demonstração: REF-04
 
-Como preparar o ambiente e demonstrar cada parte da PoC. Para entender o que acontece por dentro em cada passo, ver [fluxo-do-codigo.md](fluxo-do-codigo.md).
-
-Há duas formas de demonstrar:
+Como preparar o ambiente e demonstrar cada parte da PoC. Para entender o que acontece por dentro, ver [fluxo-do-codigo.md](fluxo-do-codigo.md); para o catálogo de operações, [operacoes-criticas.md](operacoes-criticas.md). A versão só com comandos está em [comandos-da-demo.md](comandos-da-demo.md).
 
 | Forma | Duração | Quando usar |
 |---|---|---|
 | **Demo automática** (`scripts/demo.py`) | cerca de 2 min | apresentação curta, ou plano B se algo falhar ao vivo |
-| **Demo ao vivo** (atalhos de `scripts/ao_vivo.sh`) | 8 a 12 min | mostrar servidor, CLI do aprovador e verificador como peças separadas |
+| **Demo ao vivo** (atalhos de `scripts/ao_vivo.sh`) | 12 a 18 min | mostrar servidor, CLI dos aprovadores e verificador como peças separadas |
 
 ---
 
@@ -16,56 +14,58 @@ Há duas formas de demonstrar:
 ```bash
 cd ~/ufsc/poc/ref04-governanca
 cp -n .env.example .env                       # se ainda não existir; troque REF04_JWT_SECRET
-docker compose up --build -d                  # Postgres + migração + carga dos 3 atos + API em :8000
-python3 -m venv .venv && .venv/bin/pip install -e .   # CLI do aprovador e verificador no host
+docker compose up --build -d                  # Postgres + migração + carga + API em :8000
+python3 -m venv .venv && .venv/bin/pip install -e ".[teste]"   # CLI e verificador no host
+.venv/bin/python -m ref04.ia.gerador --seed 42 --n 5000 --saida dados/solicitacoes_42.jsonl
+.venv/bin/python -m ref04.ia.treinar --dados dados/solicitacoes_42.jsonl   # modelos/ e evidencias/
 ```
 
-A CLI do aprovador e o verificador rodam **no host**, fora do container do servidor. Isso materializa o argumento de que a chave do aprovador e a verificação não dependem do servidor.
+A CLI dos aprovadores e o verificador rodam **no host**, fora do container do servidor: as chaves dos aprovadores ficam em `chaves_aprovadores/` e a verificação usa só o que é público.
 
-Depois, em todo terminal novo:
+Em todo terminal novo:
 
 ```bash
-source scripts/ao_vivo.sh     # carrega os atalhos, ativa o .venv e emite os tokens de ana e carla
-reiniciar                     # zera o banco: ledger vazio, 3 atos do snapshot
+source scripts/ao_vivo.sh     # atalhos, .venv e tokens
+reiniciar                     # zera o banco, sobe a API sem IA e faz o bootstrap dos aprovadores
 ```
 
 **Checklist do dia:**
 
 - [ ] `docker compose ps` mostra `app` e `db` no ar
-- [ ] ensaiar o roteiro inteiro uma vez e rodar `reiniciar` antes de apresentar
-- [ ] terminal com fonte grande; navegador aberto em http://localhost:8000/docs
-- [ ] `demo_automatica` testada (é o plano B)
+- [ ] `modelos/modelo.joblib` existe (para a cena da IA)
+- [ ] roteiro ensaiado uma vez; `reiniciar` antes de apresentar
+- [ ] terminal com fonte grande; navegador em http://localhost:8000/docs
+- [ ] `demo_automatica` testada (plano B)
 
 ### Personagens
 
-| Pessoa | Papel | O que faz na demo |
-|---|---|---|
-| carla | escrevente | pede as retificações e dispara a execução |
-| ana | oficial | cadastra aprovadores e aprova |
-| bruno | substituto | segundo aprovador |
+| Pessoa | Papel | Serventia | Na demo |
+|---|---|---|---|
+| carla | escrevente | titular | pede as operações |
+| ana | oficial | titular | aprova; emite checkpoints |
+| bruno | substituto | titular | segundo aprovador |
+| rui | corregedor | corregedoria | terceiro aprovador no nível 3 |
+| davi | oficial | outra serventia | mostra que outra serventia não aprova |
+| eva | substituto | titular | cadastrada durante a demo |
+| zeca | escrevente | titular | solicitante da cena da IA |
 
-Todas as operações são sobre o ato de nascimento `11111101552026100001200000000011` do snapshot de exemplo (dados fictícios).
+Todas as operações são sobre o ato de nascimento `11111101552026100001200000000011` (dados fictícios).
 
 ### Atalhos
 
 | Atalho | O que faz |
 |---|---|
-| `cadastrar ID PAPEL` | gera a chave em `chaves_aprovadores/` (host) e envia só a chave pública ao servidor |
-| `criar CAMPO VALOR` | carla pede uma retificação; mostra quórum e regras; guarda o id em `$OP` |
-| `alterar OP CAMPO VALOR` | carla troca o valor pedido (`PUT /operacoes/{id}`) |
-| `revisar OP` | CLI do aprovador baixa a operação e confere os hashes localmente |
-| `aprovar OP ID` / `recusar OP ID` | CLI monta o envelope, assina com a chave local e envia |
-| `executar OP` | carla pede a execução |
-| `ver OP` | estado e aprovações atuais |
-| `auditoria OP` | linha do tempo da operação, reconstruída do ledger |
-| `reenviar OP [OUTRA_OP]` | pega uma aprovação já gravada no ledger e reenvia (ataque de replay) |
-| `insider_conteudo OP VALOR` | UPDATE direto no banco, como administrador, trocando o valor pedido |
-| `insider_ledger` | superusuário desliga o trigger e adultera um evento do ledger |
-| `exportar` / `verificar [ARQ]` | exporta o ledger em JSON Lines e roda o verificador independente |
-| `reiniciar` | zera o ambiente |
+| `reiniciar` | zera o banco, sobe a API **sem IA** e faz o bootstrap (chaves geradas no host) |
+| `ativar_ia` | reinicia só a API com o classificador de risco, sem apagar o banco |
+| `criar CAMPO VALOR` / `criar_como USUARIO CAMPO VALOR` | pede uma retificação; mostra código, nível (piso → final), vagas, regras e IA; guarda o id em `$OP` |
+| `alterar OP CAMPO VALOR` | carla troca o valor pedido |
+| `revisar OP`, `aprovar OP ID`, `recusar OP ID` | CLI do aprovador: confere os hashes localmente e assina |
+| `executar OP`, `ver OP`, `auditoria OP` | execução, visão operacional e linha do tempo do ledger |
+| `reenviar OP [OUTRA_OP]` | reapresenta uma aprovação já gravada (replay) |
+| `novo_aprovador ID PAPEL`, `endossar ID ENDOSSANTE`, `cadastrar_aprovador ID E1 E2 E3` | cadastro governado |
+| `insider_conteudo OP VALOR`, `insider_trunca N` | adulterações feitas direto no banco, como superusuário |
+| `checkpoint`, `exportar`, `verificar [ARQ]`, `prova SEQ` | checkpoint sob demanda, exportação pública, verificador independente e prova de inclusão |
 | `demo_automatica` | roda `scripts/demo.py` num banco separado |
-
-Cada atalho é uma linha de `curl`, de `ref04-aprovador` ou de `psql`. Se perguntarem, dá para abrir `scripts/ao_vivo.sh` e mostrar.
 
 ---
 
@@ -75,38 +75,40 @@ Cada atalho é uma linha de `curl`, de `ref04-aprovador` ou de `psql`. Se pergun
 demo_automatica
 ```
 
-Ela roda os 5 cenários em sequência, num banco próprio (`ref04_demo`), sem mexer no banco da API. A saída é a mesma de [evidencias/demo_ep2.txt](../evidencias/demo_ep2.txt). Como narrar cada bloco:
+Sete cenários em sequência, num banco próprio (`ref04_demo`); a saída é a de [evidencias/demo_ep3.txt](../evidencias/demo_ep3.txt):
 
-1. **Caminho feliz (quórum 1):** "Uma retificação simples exige uma aprovação. Ana assina com a chave dela e a carla executa."
-2. **Alteração entre aprovações:** "Ana aprovou; a carla troca o nome. O Bruno tenta aprovar a versão que ele tinha visto: bloqueado por `conteudo_divergente`. A execução também é negada. Só com as duas aprovações sobre a versão nova a operação executa." **Esta é a entrega pedida pelo catálogo.**
-3. **Replay, outra operação, autoaprovação:** "A mesma aprovação reenviada, usada em outra operação, ou a solicitante aprovando o próprio pedido: os três são barrados."
-4. **Insider no banco:** "Alguém com acesso ao banco troca o valor já aprovado. Na execução, o hash não confere e nada é aplicado."
-5. **Ledger:** "A aplicação não consegue apagar eventos (privilégio); o administrador também não (trigger). Um superusuário desliga o trigger e adultera um evento, e a verificação aponta exatamente qual."
-
-O resumo no final lista as 6 tentativas bloqueadas, todas registradas no ledger.
+1. **Caminho feliz (OP-01):** "Retificação simples, nível 1: uma assinatura basta."
+2. **Alteração entre aprovações (OP-02):** "Ana aprovou, a carla troca o nome, a aprovação antiga do Bruno é barrada. Só executa com as duas aprovações da versão nova." **Entrega pedida pelo catálogo.**
+3. **Replay, reutilização, autoaprovação:** os três barrados.
+4. **Filiação exige corregedor (OP-03):** oficial e substituto não bastam; `corregedor_exigido` até o Rui aprovar.
+5. **Cadastro governado (OP-05):** o oficial sozinho não cadastra; com os três endossos, sim.
+6. **Insider no banco:** valor aprovado trocado direto no banco; a execução detecta.
+7. **Ledger:** checkpoint sob demanda; um superusuário apaga os 3 últimos eventos e a verificação aponta o truncamento.
 
 ---
 
 ## 3. Demo ao vivo, cena a cena
 
-Rode `source scripts/ao_vivo.sh` e `reiniciar` antes de começar.
+> **Regras importantes**
+> - Executar uma operação muda o ato; uma operação sobre o mesmo ato **criada antes** fica com o `hash_alvo` antigo e não pode mais ser aprovada. Siga a ordem.
+> - As cenas 1 a 8 rodam **sem IA**, para serem previsíveis: o ato de exemplo tem um participante com conflitos registrados e, com a IA ligada, quase tudo nele sobe de nível. A IA entra só na cena 9.
 
-> **Regra importante:** executar uma operação muda o ato. Uma operação sobre o mesmo ato **criada antes** dessa execução fica com o `hash_alvo` antigo e não pode mais ser aprovada. Por isso, cada cena cria a sua operação logo antes de usar. Siga a ordem abaixo.
-
-### Cena 1: cadastro dos aprovadores (RS05)
+### Cena 1: cadastro governado (OP-05, RS05)
 
 ```bash
-cadastrar ana oficial
-cadastrar bruno substituto
-cadastrar carla escrevente
 ls -l chaves_aprovadores
+novo_aprovador eva substituto
+endossar eva ana
+cadastrar_aprovador eva ana
+endossar eva bruno; endossar eva rui
+cadastrar_aprovador eva ana bruno rui
 ```
 
-**O que aparece:** `{"registrado":"ana"}` etc., e os três arquivos `.key` com permissão `-rw-------`, no host.
+**O que aparece:** as chaves com `-rw-------` no host; ao endossar, o resumo dos dados e o hash que está sendo assinado; `endossos_insuficientes` ("faltam: substituto, corregedor"); depois `{"registrado": "eva"}`.
 
-**O que falar:** "A chave privada é gerada na máquina do aprovador e nunca sai de lá; o servidor só recebe a chave pública. Cadastrar um aprovador também vira evento no ledger. A carla é cadastrada só para mostrar depois que ela não consegue aprovar o próprio pedido."
+**O que falar:** "A chave privada nasce na máquina de cada aprovador; o servidor só recebe a pública. Na EP2, um oficial sozinho podia cadastrar um aprovador fictício e fechar o quórum. Agora cadastrar aprovador é uma operação crítica: precisa dos endossos assinados do oficial, do substituto e do corregedor, cada um vinculado aos dados exatos da nova aprovadora."
 
-### Cena 2: caminho feliz e política (RF01, RF03, RF04)
+### Cena 2: caminho feliz e catálogo (OP-01)
 
 ```bash
 criar registrado.naturalidade "Florianopolis/SC"
@@ -115,49 +117,25 @@ aprovar $OP ana
 executar $OP
 ```
 
-**O que aparece:**
+**O que aparece:** `OP-01`, nível `1 -> 1`, vaga "oficial ou substituto", a regra do catálogo; `Hashes conferidos localmente: OK`; `aprovada`, depois `executada`.
 
-- `criar`: `quorum_exigido: 1` e a regra `R3: retificação de atributo não identificador exige 1 aprovação`;
-- `revisar`: o pedido, o hash e `Hashes conferidos localmente: OK`;
-- `aprovar`: `estado: aprovada`; `executar`: `estado: executada`.
+**O que falar:** "Esta é a resposta à pergunta da apresentação intermediária: cada pedido é classificado num catálogo de operações críticas. Naturalidade não mexe na identidade: nível 1, uma aprovação."
 
-**O que falar:** "A política só olha atributos verificados: o tipo da operação e o campo afetado, nunca o que a solicitante declara. Antes de assinar, a CLI recalcula os hashes por conta própria. O que a Ana assina é um envelope com o hash do conteúdo, o hash do ato, a versão da política, um nonce e um prazo."
-
-### Cena 3: alteração entre as aprovações (RS01, a entrega do catálogo)
+### Cena 3: alteração entre as aprovações (OP-02, RS01, entrega do catálogo)
 
 ```bash
 criar registrado.nome "Helena Ficticia Sorensen Silva"
 aprovar $OP ana
 alterar $OP registrado.nome "Nome Totalmente Diferente"
 auditoria $OP
+aprovar $OP ana; aprovar $OP bruno; executar $OP
 ```
 
-**O que aparece:**
+**O que aparece:** `OP-02`, vagas "oficial" e "substituto"; depois da alteração, estado `criada` com vagas de novo pendentes; na auditoria, `conteudo_alterado ["ana"]`; no fim, `executada` com `["ana","bruno"]`.
 
-- `criar`: `quorum_exigido: 2` com a regra `R2: retificação de atributo de identidade (registrado.nome)`;
-- depois da aprovação da Ana: `em_aprovacao`, falta 1;
-- depois da alteração: `estado: criada`, `aprovacoes: []`, faltam 2;
-- `auditoria`:
-  ```
-  7   operacao_criada
-  8   aprovacao_registrada   ana
-  9   conteudo_alterado      ["ana"]
-  ```
+**O que falar:** "Nome é identidade: nível 2, oficial **e** substituto. A alteração depois da primeira aprovação é detectada, registrada e zera o quórum."
 
-**O que falar:** "O nome mudou depois da primeira aprovação. O sistema detecta, registra no ledger quais aprovações foram invalidadas e zera o quórum. A aprovação da Ana era sobre o hash antigo e não vale para o conteúdo novo." (Na demo automática, cenário 2, aparece a aprovação antiga sendo barrada com `conteudo_divergente`.)
-
-Em seguida, completar o fluxo:
-
-```bash
-aprovar $OP ana
-aprovar $OP bruno
-executar $OP
-auditoria $OP
-```
-
-**O que aparece:** `aprovada` com `["ana","bruno"]`, depois `executada`. A auditoria termina com `operacao_executada ["ana","bruno"]`. **Isso fecha a entrega:** duas aprovações, alteração detectada entre elas e uma cadeia verificável depois da execução (verificada na cena 7).
-
-### Cena 4: servidor ou insider mostra ao aprovador um conteúdo diferente do aprovado
+### Cena 4: o servidor mostra ao aprovador um conteúdo diferente do aprovado
 
 ```bash
 criar registrado.sexo "M"
@@ -167,35 +145,25 @@ revisar $OP
 aprovar $OP bruno
 ```
 
-**O que aparece:** `UPDATE 1`, depois `NÃO ASSINADO: o hash declarado pelo servidor não confere com o conteúdo exibido`, tanto no `revisar` quanto no `aprovar`.
+**O que aparece:** `NÃO ASSINADO: o hash declarado pelo servidor não confere com o conteúdo exibido`.
 
-**O que falar:** "Alguém com acesso ao banco trocou o valor pedido depois da primeira aprovação. Quando o Bruno vai revisar, a CLI recalcula o hash do que está vendo, compara com o hash registrado e se recusa a assinar. Mesmo um servidor comprometido não consegue fazer o aprovador assinar algo diferente do que ele vê."
+**O que falar:** "A CLI do Bruno recalcula o hash do que está vendo. Mesmo um servidor comprometido não consegue fazê-lo assinar algo diferente."
 
-### Cena 5: replay, reutilização e autoaprovação (RS02, RF02)
+### Cena 5: outra serventia, replay, reutilização e autoaprovação (RF02, RS02)
 
 ```bash
 OP_ANTERIOR=$OP
 criar dados_nascimento.hora_nascimento "08:45:00"
+aprovar $OP davi
 aprovar $OP ana
 reenviar $OP
 reenviar $OP $OP_ANTERIOR
 aprovar $OP carla
 ```
 
-**O que aparece:**
-
-| Comando | Resultado |
-|---|---|
-| `aprovar $OP ana` | `aprovada` |
-| `reenviar $OP` | `bloqueado: replay` (nonce já utilizado) |
-| `reenviar $OP $OP_ANTERIOR` | `bloqueado: envelope_de_outra_operacao` |
-| `aprovar $OP carla` | `bloqueado: solicitante_nao_pode_aprovar` |
-
-**O que falar:** "O `reenviar` pega a aprovação da Ana gravada no próprio ledger, com assinatura válida, e manda de novo. O nonce já foi usado: replay. Mandar para outra operação também não funciona, porque o envelope traz o id da operação. E a carla, que pediu, não pode aprovar."
+**O que aparece:** `serventia_nao_titular`; `aprovada`; `replay`; `envelope_de_outra_operacao`; `solicitante_nao_pode_aprovar`.
 
 ### Cena 6: insider altera o conteúdo já aprovado (RF04, TOCTOU)
-
-Continuando com a operação da cena 5, que está `aprovada`:
 
 ```bash
 insider_conteudo $OP "23:59:00"
@@ -203,97 +171,72 @@ executar $OP
 auditoria $OP
 ```
 
-**O que aparece:** `bloqueado: conteudo_adulterado`. A auditoria mostra:
+**O que aparece:** `conteudo_adulterado`; a auditoria lista todas as tentativas bloqueadas da operação.
 
+### Cena 7: filiação exige o corregedor (OP-03, quórum 3)
+
+```bash
+criar "$GENITOR" "Marta Ficticia Sorensen Lima"
+aprovar $OP ana; aprovar $OP bruno
+executar $OP
+aprovar $OP rui; executar $OP
 ```
-15  operacao_criada
-16  aprovacao_registrada   ana
-17  tentativa_bloqueada    replay
-19  tentativa_bloqueada    solicitante_nao_pode_aprovar
-20  tentativa_bloqueada    conteudo_adulterado
-```
 
-**O que falar:** "A operação estava aprovada e o insider trocou o valor no banco, no intervalo entre a aprovação e a execução. A execução recalcula o hash do conteúdo armazenado na mesma transação que aplicaria a mudança, e nada é aplicado. Todas as tentativas barradas ficam registradas no ledger." (O seq 18 é o reenvio para a outra operação, registrado na trilha dela.)
+**O que aparece:** `OP-03`, nível 3, vagas oficial, substituto e corregedor; depois de ana e bruno, pendente só "corregedor"; `corregedor_exigido`; com o Rui, `executada`.
 
-### Cena 7: integridade do ledger e verificador independente (RS03, RF05, RF06)
+**O que falar:** "Filiação mexe em parentesco e sucessão. O oficial e o substituto são da mesma serventia, e o substituto é subordinado ao oficial; no nível 3 entra alguém de fora da hierarquia. É um controle **proposto**, mais forte que o mínimo legal, e não exige mudança no REF: a escrita continua só com a serventia titular."
 
-**7a. Verificação e proteções do banco**
+### Cena 8: ledger, checkpoints e verificador independente (RS03, RF05, RF06)
 
 ```bash
 curl -s $API/ledger/verificacao | jq -c .
-psql_app   "DELETE FROM eventos"
-psql_admin "DELETE FROM eventos"
-```
-
-**O que aparece:** `{"integro":true,...}`; depois `permission denied for table eventos` (papel da aplicação) e `ledger append-only: DELETE bloqueado em eventos` (trigger, até para o administrador).
-
-**7b. Verificador independente sobre o ledger exportado**
-
-```bash
+psql_app "DELETE FROM eventos"; psql_admin "DELETE FROM eventos"
+checkpoint
 exportar
 verificar
-```
-
-**O que aparece:** `N eventos verificados: ÍNTEGRO`.
-
-**O que falar:** "O verificador é outro programa, rodando fora do servidor. Ele recebe só o arquivo exportado e a chave pública do serviço, recalcula cada hash, confere o encadeamento e valida as assinaturas do serviço e de cada aprovador." (Numa auditoria real, a chave pública do serviço viria por um canal separado, e não da própria API.)
-
-**7c. Adulterar o arquivo exportado**
-
-```bash
-# trocar quem executou uma operação
+prova 5
 jq -c 'if .tipo=="operacao_executada" then .payload.executado_por="ana" else . end' \
   exportado/ledger.jsonl > exportado/editado.jsonl
 verificar exportado/editado.jsonl
-
-# remover um evento do meio
-sed '5d' exportado/ledger.jsonl > exportado/sem_evento.jsonl
-verificar exportado/sem_evento.jsonl
-```
-
-**O que aparece:** `conteúdo de seq N não confere com o hash registrado`; depois `lacuna: esperado seq 5, encontrado seq 6` e `encadeamento quebrado em seq 6`.
-
-**7d. Limitação honesta: truncamento**
-
-```bash
 head -n -2 exportado/ledger.jsonl > exportado/truncado.jsonl
 verificar exportado/truncado.jsonl
-```
-
-**O que aparece:** `ÍNTEGRO`, apesar de faltarem os dois últimos eventos.
-
-**O que falar:** "Remover o final do ledger ainda passa, porque a cadeia que sobra continua consistente. É uma limitação declarada desde a EP1, e a EP3 resolve com checkpoints assinados da raiz de Merkle, exportados para fora do banco."
-
-**7e. Superusuário adultera o banco**
-
-```bash
-insider_ledger
+ref04-verificador exportado/truncado.jsonl --chave-servico "$CHAVE_SERVICO"
+insider_trunca 2
 curl -s $API/ledger/verificacao | jq -c .
 ```
 
-**O que aparece:** `ALTER TABLE / UPDATE 1 / ALTER TABLE`, depois `{"integro":false,...,"problemas":["conteúdo de seq N não confere com o hash registrado"]}`.
+**O que aparece, na ordem:** íntegro; `permission denied` e o bloqueio do trigger; checkpoint com tamanho e raiz; exportação; `ÍNTEGRO`; prova com poucos hashes e `VÁLIDA`; edição apontada; **truncamento detectado com os checkpoints**; o mesmo arquivo truncado **passa como íntegro sem os checkpoints**; superusuário apaga eventos no banco e a própria API aponta o truncamento.
 
-**O que falar:** "Privilégio e trigger não seguram um superusuário: ele desligou o trigger e alterou o evento. A garantia real é criptográfica, e a verificação aponta o evento adulterado." Depois desta cena, o ledger fica permanentemente não íntegro: rode `reiniciar` antes de outra rodada.
+**O que falar:** "Privilégio e trigger não seguram um superusuário; a garantia é criptográfica. O checkpoint é a raiz de Merkle assinada e guardada fora do banco: com ele, apagar o final do ledger deixa de passar despercebido. A prova de inclusão confirma um evento com poucas centenas de bytes, sem baixar o ledger. **Limite honesto:** eventos posteriores ao último checkpoint ficam descobertos; por isso o checkpoint sob demanda antes de auditar, e checkpoints periódicos como próximo passo."
+
+### Cena 9: classificador de risco
+
+```bash
+reiniciar
+ativar_ia
+criar_como zeca registrado.naturalidade "Palhoca/SC"
+recusar $OP ana
+criar_como zeca dados_nascimento.tipo_parto "cesareo"
+recusar $OP ana
+criar_como zeca registrado.naturalidade "Biguacu/SC"
+```
+
+**O que aparece:** retificações de piso 1 com nível final 2 ou 3; a regra "IA ...: risco eleva para nível N (principais fatores: ...)"; probabilidades, fatores a favor e os sinais (hora, volume, rejeições, conflitos). Com as recusas, as rejeições sobem e o nível vai a 3, passando a exigir o corregedor.
+
+**O que falar:** "O piso só olha o que é verificável. A IA olha o contexto calculado pelo sistema: o ato envolve uma pessoa com conflitos registrados, o solicitante acumula recusas, a hora pode estar fora do expediente. Ela **só eleva**: nível final é o máximo entre piso e sugestão. Finalidade e justificativa, que o solicitante escreve, nunca entram." O resultado exato depende da hora (fora do expediente pesa), mas a elevação aparece mesmo de dia, por causa dos conflitos.
 
 ### Cena extra: o ato mudou depois do pedido
 
-Se sobrar tempo (fazer antes da cena 7e):
+Antes da cena 8, se sobrar tempo:
 
 ```bash
 criar registrado.naturalidade "Palhoca/SC";  OP_X=$OP
 criar dados_nascimento.tipo_parto "cesareo"
-aprovar $OP ana
-executar $OP
+aprovar $OP ana; executar $OP
 aprovar $OP_X bruno
 ```
 
 **O que aparece:** `NÃO ASSINADO: o hash do ato-alvo não confere com o estado exibido`.
-
-**O que falar:** "A aprovação também é vinculada ao estado do ato no momento do pedido. Se outra operação mudou o ato, a aprovação dada sobre o estado antigo não serve."
-
-### Visual: Swagger
-
-Em http://localhost:8000/docs aparecem todos os endpoints. Serve para mostrar a API, mas as aprovações precisam da CLI, porque exigem assinatura com a chave local.
 
 ---
 
@@ -301,26 +244,27 @@ Em http://localhost:8000/docs aparecem todos os endpoints. Serve para mostrar a 
 
 | Requisito | Onde aparece |
 |---|---|
-| RF01 política com versão e justificativa | cenas 2 e 3 (`criar`) |
-| RF02 separação de funções | cena 5 (autoaprovação) |
-| RF03 envelope vinculado ao conteúdo | cenas 2, 4 e extra |
-| RF04 execução reverifica tudo | cenas 3 e 6 |
-| RF05 eventos registrados (checkpoint: EP3) | `auditoria` em todas as cenas |
-| RF06 verificador independente | cena 7b e 7c |
-| RF07 visões operacional e de auditoria | `ver`, `auditoria` |
+| RF01 catálogo e regras | cenas 2, 3, 7 |
+| RF02 independência | cenas 1, 5, 7 |
+| RF03 envelope vinculado | cenas 2, 4, extra |
+| RF04 reverificação na execução | cenas 3, 6 |
+| RF05 e RF06 ledger, checkpoints, verificador | cena 8 |
 | RS01 alteração invalida aprovações | cena 3 |
-| RS02 sem replay ou reutilização | cena 5 |
-| RS03 adulteração detectada (truncamento: EP3) | cena 7 |
-| RS05 chave privada não transita | cenas 1 e 4 |
+| RS02 sem replay | cena 5 |
+| RS03 adulteração e truncamento | cena 8 |
+| RS04 IA só eleva | cena 9 |
+| RS05 chave não transita | cenas 1, 4 |
 
 ## 5. Se algo der errado
 
 | Sintoma | Causa e solução |
 |---|---|
-| `NÃO ASSINADO: o hash do ato-alvo...` fora da cena extra | operação criada antes de outra execução no mesmo ato; crie uma nova com `criar` |
-| `bloqueado: aprovador_desconhecido` | aprovadores não cadastrados (o `reiniciar` apaga o cadastro): rode a cena 1 |
-| `command not found: criar` ou `$OP` vazio | terminal novo: rode `source scripts/ao_vivo.sh` de novo |
+| `NÃO ASSINADO: o hash do ato-alvo...` fora da cena extra | operação criada antes de outra execução no mesmo ato; crie outra |
+| `command not found: criar` ou `$OP` vazio | terminal novo: `source scripts/ao_vivo.sh` |
+| `ERRO HTTP 401` na CLI | `REF04_TOKEN` vazio: rode de novo `source scripts/ao_vivo.sh` |
+| `aprovador_desconhecido` | sem bootstrap: rode `reiniciar` |
 | `integro: false` logo no começo | sobrou adulteração de um ensaio: `reiniciar` |
-| `curl: (7) Failed to connect` | API fora do ar: `docker compose up -d` e aguarde alguns segundos |
-| porta 5432 ou 8000 ocupada | outro Postgres ou serviço local: pare-o ou mude as portas em `docker-compose.yml` |
+| níveis maiores que o esperado nas cenas 1 a 8 | a IA está ligada: `reiniciar` sobe sem IA |
+| cena 9 sem campo `ia` | modelo ausente: treine (seção 1) e rode `ativar_ia` |
+| testes falham com "connection refused" ou erros em massa | `reiniciar` apaga o banco de testes: `docker compose exec db createdb -U postgres ref04_test` |
 | qualquer falha ao vivo | plano B: `demo_automatica` |

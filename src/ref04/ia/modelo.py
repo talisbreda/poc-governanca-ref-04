@@ -53,8 +53,8 @@ class ModeloRisco:
             return []
         z = (x - np.array(exp["media"])) / np.array(exp["escala"])
         contribuicoes = np.array(exp["coeficientes"])[indice_classe] * z
-        maiores = np.argsort(-np.abs(contribuicoes))[:3]
-        return [{"atributo": NOMES[i], "contribuicao": _texto(float(contribuicoes[i]))} for i in maiores]
+        a_favor = [i for i in np.argsort(-contribuicoes) if contribuicoes[i] > 0][:3]   # só o que puxou para a classe
+        return [{"atributo": NOMES[i], "contribuicao": _texto(float(contribuicoes[i]))} for i in a_favor]
 
     def sugerir(self, sinais: dict) -> dict:
         x = np.array(vetor(sinais))

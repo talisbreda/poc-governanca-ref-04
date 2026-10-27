@@ -1,6 +1,6 @@
-# Operações críticas: catálogo da política `piso-v2`
+# Operações críticas: catálogo da política de quórum
 
-Este catálogo define quais operações sobre o registro civil a PoC REF-04 trata como críticas, em que nível e com que exigência de aprovação. Ele é a base da política `piso-v2` ([politica.py](../src/ref04/politica.py)), do quórum 3 e do gerador de solicitações usado no treino do classificador.
+Este catálogo define quais operações sobre o registro civil a PoC REF-04 trata como críticas, em que nível e com que exigência de aprovação. Ele é a base da política de quórum ([politica.py](../src/ref04/politica.py)), do quórum 3 e do gerador de solicitações usado no treino do classificador.
 
 ## Critérios de classificação
 

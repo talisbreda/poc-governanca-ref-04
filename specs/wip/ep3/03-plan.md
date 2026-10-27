@@ -129,15 +129,15 @@ Cada seção `###` é um commit (Conventional Commits, branch `ep3`). Ao fim de 
 
 ### S10. Demo, documentação e relatório
 
-- [ ] TASK-26 — Atualizar `scripts/demo.py` (bootstrap, serventia, nível 3 com corregedor, cadastro bloqueado, truncamento detectado) e regenerar `evidencias/`
+- [x] TASK-26 — Atualizar `scripts/demo.py` (bootstrap, serventia, nível 3 com corregedor, cadastro bloqueado, truncamento detectado) e regenerar `evidencias/`
   - Spec ref: AC-32
   - Done quando: demo roda do início ao fim e a saída é salva
 
-- [ ] TASK-27 — Atualizar `scripts/ao_vivo.sh` (bootstrap via stdin, tokens com serventia, corregedor, endosso, checkpoints, prova), `docs/guia-da-demo.md`, `docs/comandos-da-demo.md`, `docs/fluxo-do-codigo.md` e `README.md`
+- [x] TASK-27 — Atualizar `scripts/ao_vivo.sh` (bootstrap via stdin, tokens com serventia, corregedor, endosso, checkpoints, prova), `docs/guia-da-demo.md`, `docs/comandos-da-demo.md`, `docs/fluxo-do-codigo.md` e `README.md`
   - Spec ref: AC-32
   - Done quando: roteiro ao vivo ensaiado do início ao fim em zsh
 
-- [ ] TASK-28 — Relatório da EP3 em `relatorio/relatorio.html` e PDF: evolução, alterações de escopo, catálogo de operações críticas em destaque, ressalva do corregedor como controle proposto, testes, resultados preliminares, métricas, análise de segurança e privacidade, problemas, pendências
+- [x] TASK-28 — Relatório da EP3 em `relatorio/relatorio.html` e PDF: evolução, alterações de escopo, catálogo de operações críticas em destaque, ressalva do corregedor como controle proposto, testes, resultados preliminares, métricas, análise de segurança e privacidade, problemas, pendências
   - Spec ref: AC-32
   - Done quando: PDF gerado e conferido página a página, sem travessões
 
@@ -164,3 +164,7 @@ Corte por prazo, se necessário: S9 e S8 caem primeiro; em S7, só a regressão 
 - **TASK-18:** arquivos criados pelo container ficam com dono root; a leitura pelo verificador no host precisa ser testada.
 - **TASK-25:** depende do token no `.env`; sem ele, só documentar.
 - **TASK-27:** o bootstrap da demo ao vivo precisa chegar ao container por stdin, porque `chaves/` pertence ao root no host.
+
+## Pendências registradas durante o build
+- **Remover a compatibilidade com a `piso-v1`** (pedido do aluno em 2026-10-26): nenhum dado real foi produzido sob a v1, então a política pode ser só a atual. Afeta `operacao.py` (`CAMPOS_V2`, ramos com `vagas is None`), `servico.py` (`_vaga`, `_cabe_na_vaga`, `_autorizar_leitura`) e o teste de ledger misto em `test_fluxo.py`. Fazer depois da EP3; o relatório já apresenta só a versão atual.
+- **Checkpoints periódicos** (achado da TASK-26): hoje o checkpoint sai só ao fim de cada operação ou sob demanda; eventos posteriores ao último checkpoint ficam fora da detecção de truncamento. Emitir também por intervalo de tempo reduz essa janela (candidato à EP4).

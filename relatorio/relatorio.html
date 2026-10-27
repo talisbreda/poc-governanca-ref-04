@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<title>EP2 REF-04 Talis Breda</title>
+<title>EP3 REF-04 Talis Breda</title>
 <style>
   @page {
     size: A4;
@@ -14,6 +14,7 @@
   .sub { font-size: 12pt; font-weight: bold; margin: 0; text-align: left; }
   .meta { font-size: 8.5pt; color: #6b6b6b; margin: 2pt 0 6pt; text-align: left; }
   .nota { font-size: 8.5pt; color: #444; background: #f1f4fa; border-left: 2.5pt solid #b4c3de; padding: 3pt 6pt; margin: 0 0 6pt; }
+  .destaque { background: #f7f9fc; border: 0.8pt solid #b4c3de; padding: 4pt 7pt 2pt; margin: 2pt 0 7pt; }
   h2 { font-size: 11.5pt; color: #2f4a7e; border-bottom: 0.8pt solid #b4c3de; padding-bottom: 1.5pt; margin: 9pt 0 4pt; break-after: avoid; }
   h3 { font-size: 10pt; margin: 6pt 0 3pt; break-after: avoid; }
   p { margin: 0 0 4.5pt; }
@@ -25,6 +26,7 @@
   tr { break-inside: avoid; }
   thead { display: table-header-group; }
   td.id { white-space: nowrap; font-weight: bold; }
+  td.num { text-align: right; white-space: nowrap; }
   .ok { color: #1d6b2f; font-weight: bold; }
   .parc { color: #8a5a00; font-weight: bold; }
   .prox { color: #555; font-weight: bold; }
@@ -32,85 +34,109 @@
   figcaption { font-size: 8.4pt; color: #444; margin-top: 2pt; }
   svg { width: 100%; height: auto; font-family: Arial, "Liberation Sans", sans-serif; }
   code { font-family: "Liberation Mono", monospace; font-size: 8.3pt; }
-  .quebra { break-before: page; }
+  .lado { display: grid; grid-template-columns: 40% 58%; gap: 2%; align-items: start; break-inside: avoid; }
+  .lado figure { margin-top: 0; }
 </style>
 </head>
 <body>
 
-<h1>Entrega Parcial 2: Arquitetura e Protótipo Inicial</h1>
+<h1>Entrega Parcial 3: Desenvolvimento e Validação</h1>
 <p class="sub">REF-04: Governança e Evidência de Operações Sensíveis</p>
 <p class="meta">INE5448 · Inteligência Artificial e Segurança da Informação · UFSC · 2026-2 · Trilha REF · Talis Breda</p>
-<p class="nota">Relatório cumulativo. As seções 1 a 5 revisam o conteúdo da EP1. As seções 6 a 13 são novas nesta entrega e a seção 14 atualiza riscos e planejamento. Código, testes e evidências estão no repositório <code>ref04-governanca</code>.</p>
+<p class="nota">Relatório cumulativo. Novas nesta entrega: a seção 5 (operações críticas, pedida na apresentação intermediária) e as seções 11 a 15 (evolução, testes e resultados, métricas, segurança, problemas e soluções). As demais foram revisadas. Código, testes e evidências estão no repositório <code>ref04-governanca</code>.</p>
 
 <h2>1. Problema</h2>
 <p>No Registro Eletrônico Federado (REF), operações de alto impacto, como retificação, averbação sensível, exclusão lógica e liberação de dados restritos, ficam vulneráveis quando podem ser autorizadas por uma única credencial e quando as evidências de aprovação, política, versão e execução permanecem dispersas entre serviços. Disso decorrem dois riscos principais: <b>(i)</b> o comprometimento de uma credencial ou a ação de um insider basta para autorizar um ato indevido; e <b>(ii)</b> o conteúdo da solicitação pode ser alterado entre a aprovação e a execução (condição de corrida time-of-check/time-of-use, TOCTOU) sem que a alteração seja detectada depois. Um efeito adicional é a baixa capacidade de reconstruir, a posteriori, quem aprovou o quê, sob qual política e em que momento.</p>
 
 <h2>2. Motivação e contexto</h2>
 <p>O REF é uma infraestrutura distribuída em que serventias autônomas operam nós que se consultam mutuamente. Nesse modelo, a confiança não pode depender de um único operador nem de um único serviço. Operações que alteram ou liberam dados do registro civil têm efeito direto sobre direitos (identidade, filiação, estado civil) e, por isso, exigem controle proporcional ao impacto.</p>
-<p>Exigir mais de uma pessoa para atos críticos é prática consolidada em outros domínios: o princípio dos quatro olhos, o controle dual em operações bancárias, a separação de funções em controles internos e os esquemas M-de-N na custódia de chaves. Na mesma linha, logs de transparência como o Certificate Transparency (RFC 6962) mostram que registros append-only com árvores de Merkle e checkpoints assinados permitem detectar adulteração sem confiar no operador do log. A PoC combina essas duas ideias e acrescenta um componente de IA com papel deliberadamente restrito: sugerir quando uma operação merece mais rigor do que as regras mínimas exigem, sem jamais poder reduzir esse rigor.</p>
-<p><b>Evidência na API do REF (novo).</b> A especificação OpenAPI do núcleo autoritativo do REF (ambiente de staging) confirma o problema. A retificação estruturada (<code>POST /atos/{matricula}/averbacoes</code>) exige apenas o token da serventia, sem quórum. O gate de aprovação existente (<code>POST /atos/{id}/aprovacao</code>) não tem corpo: vincula-se ao identificador do ato, e não ao conteúdo aprovado. E o registro de aprovação guarda só a posição atual, de modo que uma mudança de decisão sobrescreve a anterior sem deixar histórico.</p>
+<p>Exigir mais de uma pessoa para atos críticos é prática consolidada: o princípio dos quatro olhos, o controle dual em operações bancárias, a separação de funções e os esquemas M-de-N na custódia de chaves. Logs de transparência como o Certificate Transparency (RFC 6962) mostram que registros append-only com árvores de Merkle e checkpoints assinados permitem detectar adulteração sem confiar no operador do log. A PoC combina essas ideias e acrescenta um componente de IA com papel deliberadamente restrito: sugerir quando uma operação merece mais rigor do que as regras mínimas exigem, sem jamais poder reduzir esse rigor.</p>
+<p><b>Evidência na API do REF.</b> A especificação OpenAPI do núcleo autoritativo do REF (staging) confirma o problema: a retificação estruturada (<code>POST /atos/{matricula}/averbacoes</code>) exige apenas o token da serventia, sem quórum; o gate de aprovação existente (<code>POST /atos/{id}/aprovacao</code>) não tem corpo, ou seja, vincula-se ao identificador do ato e não ao conteúdo aprovado; e o registro de aprovação guarda só a posição atual, de modo que uma mudança de decisão sobrescreve a anterior sem histórico.</p>
 
 <h2>3. Objetivos</h2>
 <p><b>Geral.</b> Implementar e avaliar um mecanismo de governança de operações sensíveis que combine aprovação distribuída, vinculação criptográfica ao conteúdo e trilha de evidências verificável, com seleção de política assistida por um classificador de risco calibrado e limitado por regras.</p>
-<p><b>Específicos</b> (entre parênteses, o estado ao fim da EP2):</p>
+<p><b>Específicos</b> (entre parênteses, o estado ao fim da EP3):</p>
 <ul>
-  <li>Máquina de estados de aprovação com quórum configurável (1, 2 e 3), verificando identidade, papel, prazo e escopo, com aprovadores distintos do solicitante e entre si e, para quórum 2 ou mais, uma regra de independência entre aprovadores (quórum 1 e 2 prontos; quórum 3 e regra de independência na EP3, ver seção 13).</li>
-  <li>Vincular cada aprovação, por assinatura Ed25519 feita no lado do aprovador, a um envelope com o hash canônico da solicitação e do ato-alvo, a versão da política, a finalidade, a audiência, um nonce e o prazo (pronto).</li>
-  <li>Registrar cada etapa em um ledger append-only com hash chain e árvore de Merkle, emitindo checkpoints assinados da raiz, armazenados fora do banco (hash chain assinada pronta; Merkle e checkpoints na EP3).</li>
-  <li>Executar a operação somente após reverificar conteúdo, assinaturas e quórum na mesma transação que aplica a alteração (pronto).</li>
-  <li>Treinar um classificador de risco calibrado que sugere o quórum, subordinado a um piso de regras: quórum final = máximo entre piso e sugestão (piso pronto; classificador na EP3).</li>
-  <li>Oferecer uma visão resumida para o operador e uma visão detalhada e reconstruível para auditoria, com a justificativa do quórum (visões em JSON prontas; visualização na EP4).</li>
-  <li>Avaliar o sistema em cenários normais e adversariais (27 testes automatizados; avaliação em lote na EP3 e EP4).</li>
+  <li>Aprovação com quórum por nível de criticidade (1, 2 e 3), com aprovadores distintos do solicitante e entre si e independência proporcional ao nível (pronto, seção 5).</li>
+  <li>Aprovação assinada em Ed25519 no lado do aprovador, sobre um envelope com o hash canônico da solicitação e do ato-alvo, a política, a finalidade, a audiência, um nonce e o prazo (pronto).</li>
+  <li>Ledger append-only com hash chain e árvore de Merkle, com checkpoints assinados da raiz guardados fora do banco (pronto).</li>
+  <li>Execução somente após reverificar conteúdo, assinaturas e quórum na mesma transação que aplica a alteração (pronto).</li>
+  <li>Classificador de risco calibrado que sugere o nível, com nível final = máximo entre piso e sugestão (pronto; análise adversarial na EP4).</li>
+  <li>Visão operacional e visão de auditoria reconstruível, com justificativa do quórum (prontas em JSON; visualização na EP4).</li>
+  <li>Avaliação em cenários normais e adversariais (177 testes automatizados, demonstração e métricas; seção 12).</li>
 </ul>
 
 <h2>4. Escopo e limites</h2>
-<p><b>Dentro do escopo:</b> serviço de aprovação com máquina de estados; CLI para os aprovadores assinarem localmente; ledger de eventos com hash chain, Merkle e checkpoints; verificador independente; classificador de risco; operações protegidas de demonstração (retificação de campo e cancelamento de ato); leitura de atos da API do REF para um snapshot versionado; registro local que recebe as operações aprovadas; gerador de solicitações; e bateria de testes normais e adversariais.</p>
-<p><b>Ajuste da EP2.</b> A API do REF é usada apenas como <b>fonte de dados</b>. As operações executam sobre um registro local (PostgreSQL), atrás de uma interface <code>Executor</code>. A escrita na API real existe como extensão (<code>ExecutorApiRef</code>), a ser ativada só se o uso de escrita no staging for autorizado (seção 13).</p>
+<p><b>Dentro do escopo:</b> serviço de aprovação com máquina de estados; CLI para aprovadores assinarem localmente; cadastro governado de aprovadores; ledger com hash chain, Merkle e checkpoints; verificador independente; classificador de risco; operações protegidas de retificação e cancelamento, classificadas por um catálogo de operações críticas; leitura de atos da API do REF para snapshot versionado, com execução sobre registro local atrás da interface <code>Executor</code>; gerador de solicitações; e testes normais e adversariais.</p>
 <p><b>Limites declarados:</b></p>
 <ul>
-  <li>A PoC não determina a validade jurídica do ato, não conclui fraude e não produz acusação automática. A supervisão humana é obrigatória.</li>
-  <li>A federação é simulada: serventias são atributos e chaves dentro de um único serviço, sem consenso distribuído entre nós.</li>
-  <li>O carimbo de tempo é assinado pelo próprio serviço. Uma autoridade de carimbo externa (RFC 3161) fica como extensão.</li>
-  <li>As chaves dos aprovadores ficam em arquivos locais de teste (permissão 600), sem HSM ou token físico.</li>
-  <li>Privilégios e triggers do banco não protegem contra um superusuário. A garantia de integridade vem da verificação criptográfica e dos checkpoints externos.</li>
-  <li>A identidade usa JWT emitido localmente. Keycloak, OPA, Temporal e Camunda completos ficam como extensões.</li>
-  <li>Todos os dados são simulados (API do REF) ou gerados; o desempenho do classificador nesse ambiente não se transfere automaticamente para operações reais.</li>
+  <li>A PoC não determina validade jurídica, não conclui fraude e não acusa automaticamente. A supervisão humana é obrigatória.</li>
+  <li>A federação é simulada: serventias e corregedoria são atributos e chaves dentro de um único serviço, sem consenso distribuído.</li>
+  <li>O carimbo de tempo é do próprio serviço (TSA RFC 3161 como extensão). As chaves ficam em arquivos locais com permissão 600, sem HSM.</li>
+  <li>Privilégios e triggers do banco não seguram um superusuário: a garantia vem da verificação criptográfica e dos checkpoints externos.</li>
+  <li>Identidade por JWT emitido localmente. Keycloak, OPA, Temporal e escrita na API real do REF ficam como extensões.</li>
+  <li>Dados simulados (API do REF) ou gerados: o desempenho do classificador não se transfere automaticamente para operações reais.</li>
 </ul>
 
-<h2>5. Requisitos e estado de implementação</h2>
-<p>Os identificadores são os da EP1. As métricas de cada requisito estão formalizadas na seção 10. Estado: <span class="ok">Pronto</span>, <span class="parc">Parcial</span> ou <span class="prox">Próxima etapa</span>.</p>
+<h2>5. Operações críticas</h2>
+<div class="destaque">
+<p>Atendendo à orientação da apresentação intermediária, a PoC define explicitamente quais operações protege. Cada operação é avaliada por três critérios: <b>(a)</b> impacto sobre direitos (identidade civil, filiação, existência do ato); <b>(b)</b> reversibilidade; e <b>(c)</b> competência: se, no mundo real, o oficial pratica o ato sozinho, como na retificação administrativa de erro evidente (Lei 6.015/73, art. 110), ou se o efeito se aproxima de uma decisão judicial. O resultado é um catálogo com três níveis.</p>
 <table>
-  <colgroup><col style="width:7%"><col style="width:47%"><col style="width:46%"></colgroup>
-  <thead><tr><th>ID</th><th>Requisito</th><th>Estado na EP2</th></tr></thead>
+  <colgroup><col style="width:9%"><col style="width:43%"><col style="width:7%"><col style="width:41%"></colgroup>
+  <thead><tr><th>Código</th><th>Operação</th><th>Nível</th><th>Justificativa</th></tr></thead>
   <tbody>
-    <tr><td class="id">RF01</td><td>Classificar a solicitação e aplicar a política, registrando sua versão.</td><td><span class="parc">Parcial.</span> Piso <code>piso-v1</code> por tipo de operação e campos afetados; versão e regras acionadas gravadas no ledger. Sensibilidade e IA na EP3.</td></tr>
-    <tr><td class="id">RF02</td><td>Aprovadores com papel, escopo e prazo válidos, distintos do solicitante e entre si; independência para quórum 2 ou 3.</td><td><span class="parc">Parcial.</span> Papel, prazo, solicitante e repetição verificados. Regra de independência em decisão para a EP3.</td></tr>
-    <tr><td class="id">RF03</td><td>Aprovação vinculada ao envelope assinado.</td><td><span class="ok">Pronto.</span> Envelope com 11 campos, assinado na CLI.</td></tr>
-    <tr><td class="id">RF04</td><td>Executar só com quórum, reverificando hash e assinaturas na transação da escrita.</td><td><span class="ok">Pronto</span> no executor local.</td></tr>
-    <tr><td class="id">RF05</td><td>Registrar todos os eventos e emitir checkpoint assinado da raiz de Merkle.</td><td><span class="parc">Parcial.</span> 8 tipos de evento, encadeados e assinados. Merkle e checkpoint na EP3.</td></tr>
-    <tr><td class="id">RF06</td><td>Verificador independente: cadeia, provas de inclusão e checkpoints.</td><td><span class="parc">Parcial.</span> Valida cadeia e assinaturas do serviço e dos aprovadores sobre ledger exportado. Provas e checkpoints na EP3.</td></tr>
-    <tr><td class="id">RF07</td><td>Visão operacional e visão de auditoria, com justificativa do quórum.</td><td><span class="parc">Parcial.</span> Ambas via API, em JSON. Visualização da cadeia na EP4.</td></tr>
-    <tr><td class="id">RS01</td><td>Alteração após a primeira aprovação invalida as anteriores.</td><td><span class="ok">Pronto</span> e testado.</td></tr>
-    <tr><td class="id">RS02</td><td>Sem replay ou reutilização (operação, audiência, prazo).</td><td><span class="ok">Pronto</span> e testado.</td></tr>
-    <tr><td class="id">RS03</td><td>Edição, remoção, reordenação ou truncamento detectados.</td><td><span class="parc">Parcial.</span> Edição, remoção e reordenação detectadas; truncamento do final depende dos checkpoints (EP3).</td></tr>
-    <tr><td class="id">RS04</td><td>Quórum final nunca abaixo do piso.</td><td><span class="prox">EP3</span>, com a integração do classificador.</td></tr>
-    <tr><td class="id">RS05</td><td>Chave privada do aprovador nunca transita pelo serviço.</td><td><span class="ok">Pronto.</span> Assinatura e conferência de hashes na CLI.</td></tr>
-    <tr><td class="id">RIA01 a 03</td><td>Classificador calibrado, resistência à manipulação e ganho sobre o piso.</td><td><span class="prox">EP3 e EP4.</span></td></tr>
-    <tr><td class="id">RNF01</td><td>Um comando; seed; snapshot versionado.</td><td><span class="parc">Parcial.</span> Docker Compose validado; snapshot de exemplo versionado. Snapshot real e seed na EP3.</td></tr>
-    <tr><td class="id">RNF02</td><td>Sobrecarga por política.</td><td><span class="prox">EP3.</span></td></tr>
-    <tr><td class="id">RNF03</td><td>Ledger só com hashes e metadados mínimos.</td><td><span class="ok">Pronto.</span> Sem matrícula nem valores no ledger.</td></tr>
-    <tr><td class="id">RNF04</td><td>Testes automatizados normais e adversariais.</td><td><span class="ok">Pronto.</span> 27 testes, 18 adversariais.</td></tr>
+    <tr><td class="id">OP-01</td><td>Retificação de atributo não identificador (naturalidade, hora e tipo de parto, demais dados)</td><td>1</td><td>erro material sem efeito sobre identidade</td></tr>
+    <tr><td class="id">OP-02</td><td>Retificação de atributo de identidade (nome, nome após o casamento, sexo, data de nascimento, CPF)</td><td>2</td><td>altera a identidade civil</td></tr>
+    <tr><td class="id">OP-03</td><td>Retificação de filiação (dados de genitor, filiação)</td><td>3</td><td>altera parentesco; efeitos de família e sucessão</td></tr>
+    <tr><td class="id">OP-04</td><td>Cancelamento de ato (exclusão lógica)</td><td>3</td><td>extingue os efeitos do registro; reversão difícil</td></tr>
+    <tr><td class="id">OP-05</td><td>Cadastro de aprovador</td><td>3</td><td>define quem aprova; burlá-lo anula todo o quórum</td></tr>
+    <tr><td class="id">OP-06</td><td>Averbação de reconhecimento de paternidade ou maternidade*</td><td>3</td><td>cria vínculo de filiação</td></tr>
+    <tr><td class="id">OP-07</td><td>Averbação de alteração de prenome e gênero*</td><td>2</td><td>altera identidade; dado sensível</td></tr>
+    <tr><td class="id">OP-08</td><td>Averbação de divórcio ou separação*</td><td>2</td><td>altera estado civil</td></tr>
+    <tr><td class="id">OP-09</td><td>Liberação de certidão de inteiro teor com dados restritos*</td><td>2</td><td>expõe dados protegidos (adoção, gênero)</td></tr>
+  </tbody>
+</table>
+<p>* Classificadas no catálogo, mas não implementadas: seguem o mesmo mecanismo das demais. Uma retificação com campos de níveis diferentes recebe o maior nível. A aprovação é organizada em <b>vagas</b>, e o quórum é atingido quando todas estão ocupadas:</p>
+<table>
+  <colgroup><col style="width:9%"><col style="width:51%"><col style="width:40%"></colgroup>
+  <thead><tr><th>Nível</th><th>Vagas de aprovação</th><th>Independência</th></tr></thead>
+  <tbody>
+    <tr><td>1</td><td>1 oficial <b>ou</b> substituto da serventia titular</td><td>solicitante e aprovador distintos</td></tr>
+    <tr><td>2</td><td>1 oficial <b>e</b> 1 substituto da titular</td><td>papéis distintos dentro da serventia</td></tr>
+    <tr><td>3</td><td>oficial e substituto da titular <b>e</b> 1 corregedor</td><td>um aprovador fora da hierarquia da serventia</td></tr>
+  </tbody>
+</table>
+<p><b>Ressalva.</b> O corregedor no nível 3 é um <b>controle proposto</b> pela PoC, não uma exigência atual do REF nem da lei: a retificação administrativa do art. 110 é feita pelo próprio oficial, sem autorização judicial nem do Ministério Público. Trata-se de um controle mais forte que o mínimo legal, aplicado só ao nível mais crítico. Ele não exige mudança no REF: a escrita no ato continua exclusiva da serventia titular, e o corregedor apenas autoriza no gateway, que fica na frente do REF.</p>
+</div>
+
+<h2>6. Requisitos e estado de implementação</h2>
+<p>Identificadores da EP1. Estado: <span class="ok">Pronto</span>, <span class="parc">Parcial</span> ou <span class="prox">EP4</span>. Os resultados medidos estão na seção 13.</p>
+<table>
+  <colgroup><col style="width:9%"><col style="width:45%"><col style="width:46%"></colgroup>
+  <thead><tr><th>ID</th><th>Requisito</th><th>Estado na EP3</th></tr></thead>
+  <tbody>
+    <tr><td class="id">RF01</td><td>Classificar a solicitação e aplicar a política, registrando sua versão.</td><td><span class="ok">Pronto.</span> Catálogo da seção 5; código da operação, nível, vagas e regras no ledger.</td></tr>
+    <tr><td class="id">RF02</td><td>Aprovadores válidos, distintos e independentes.</td><td><span class="ok">Pronto.</span> Vagas por nível; serventia titular; corregedor no nível 3.</td></tr>
+    <tr><td class="id">RF03</td><td>Aprovação vinculada ao envelope assinado.</td><td><span class="ok">Pronto.</span></td></tr>
+    <tr><td class="id">RF04</td><td>Executar só com quórum, reverificando na transação da escrita.</td><td><span class="ok">Pronto</span> no executor local; inclui aprovador ainda ativo e na vaga.</td></tr>
+    <tr><td class="id">RF05</td><td>Registrar eventos e emitir checkpoint assinado da raiz de Merkle.</td><td><span class="ok">Pronto.</span> Checkpoint ao fim de cada operação e sob demanda.</td></tr>
+    <tr><td class="id">RF06</td><td>Verificador independente: cadeia, provas de inclusão e checkpoints.</td><td><span class="ok">Pronto.</span></td></tr>
+    <tr><td class="id">RF07</td><td>Visão operacional e de auditoria, com justificativa do quórum.</td><td><span class="parc">Parcial.</span> JSON com acesso por papel; visualização na EP4.</td></tr>
+    <tr><td class="id">RS01 a RS03</td><td>Alteração invalida aprovações; sem replay; adulteração do ledger detectada.</td><td><span class="ok">Pronto.</span> Truncamento detectado com checkpoints (com a janela da seção 14).</td></tr>
+    <tr><td class="id">RS04</td><td>Nível final nunca abaixo do piso.</td><td><span class="ok">Pronto.</span> 0 violações (seção 13).</td></tr>
+    <tr><td class="id">RS05</td><td>Chave do aprovador nunca transita pelo serviço.</td><td><span class="ok">Pronto.</span> Vale também para os endossos de cadastro.</td></tr>
+    <tr><td class="id">RIA01</td><td>Classificador calibrado.</td><td><span class="ok">Pronto.</span> F1, Brier, ECE e diagrama de confiabilidade.</td></tr>
+    <tr><td class="id">RIA02, RIA03</td><td>Resistência à manipulação; ganho sobre o piso.</td><td><span class="parc">Parcial.</span> Ganho preliminar medido; manipulação adversarial na EP4.</td></tr>
+    <tr><td class="id">RNF01</td><td>Um comando; seed; snapshot versionado.</td><td><span class="parc">Parcial.</span> Compose, seed e snapshot de exemplo; snapshot real pendente.</td></tr>
+    <tr><td class="id">RNF02 a RNF04</td><td>Sobrecarga medida; ledger mínimo; testes automatizados.</td><td><span class="ok">Pronto.</span> 177 testes.</td></tr>
   </tbody>
 </table>
 
-<h2>6. Arquitetura proposta</h2>
-<p>A solução é um <b>gateway de governança</b> posicionado entre quem solicita uma operação e o registro que a aplica. Três decisões estruturam a arquitetura: <b>(i)</b> a confiança é dividida, porque o aprovador assina na própria máquina e o auditor verifica fora do serviço; <b>(ii)</b> o estado de cada operação não é guardado em coluna mutável, mas derivado dos eventos do ledger; e <b>(iii)</b> o destino da operação é plugável, o que separa a governança do sistema de registro.</p>
-
+<h2>7. Arquitetura</h2>
+<p>A solução é um <b>gateway de governança</b> entre quem solicita uma operação e o registro que a aplica. Três decisões estruturam a arquitetura: <b>(i)</b> a confiança é dividida, porque o aprovador assina na própria máquina e o auditor verifica fora do serviço; <b>(ii)</b> o estado de cada operação é derivado dos eventos do ledger, nunca de uma coluna mutável; e <b>(iii)</b> o destino da operação é plugável, separando a governança do sistema de registro.</p>
 <figure>
-<svg viewBox="0 0 700 292" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Diagrama de componentes">
-  <defs>
-    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#333"/></marker>
-  </defs>
+<svg viewBox="0 0 700 298" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Diagrama de componentes">
+  <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#333"/></marker></defs>
   <style>
     .bx{fill:#fff;stroke:#555;stroke-width:1}
     .gw{fill:#f1f4fa;stroke:#2f4a7e;stroke-width:1.3}
@@ -118,107 +144,62 @@
     .tb{fill:#fff;stroke:#888;stroke-width:.8}
     .ext{fill:#fff;stroke:#777;stroke-width:1;stroke-dasharray:4 3}
     .tb1{font-size:11px;font-weight:bold;fill:#111}
+    .t2{font-size:10px;fill:#111}
     .s{font-size:9.5px;fill:#444}
     .ln{stroke:#333;stroke-width:1;fill:none}
     .dl{stroke:#333;stroke-width:1;fill:none;stroke-dasharray:4 3}
     .tt{font-size:12px;font-weight:bold;fill:#2f4a7e}
   </style>
-  <rect class="bx" x="6" y="22" width="138" height="44" rx="4"/>
-  <text class="tb1" x="75" y="40" text-anchor="middle">Solicitante</text>
-  <text class="s" x="75" y="55" text-anchor="middle">escrevente, token JWT</text>
-  <rect class="bx" x="6" y="112" width="138" height="54" rx="4"/>
-  <text class="tb1" x="75" y="130" text-anchor="middle">Aprovador</text>
-  <text class="s" x="75" y="144" text-anchor="middle">CLI na máquina dele</text>
-  <text class="s" x="75" y="157" text-anchor="middle">chave Ed25519 local</text>
-  <rect class="bx" x="6" y="212" width="138" height="54" rx="4"/>
-  <text class="tb1" x="75" y="230" text-anchor="middle">Auditor</text>
-  <text class="s" x="75" y="244" text-anchor="middle">verificador independente</text>
-  <text class="s" x="75" y="257" text-anchor="middle">chave pública do serviço</text>
-
-  <rect class="gw" x="180" y="6" width="290" height="280" rx="6"/>
-  <text class="tt" x="325" y="22" text-anchor="middle">Gateway REF-04 (Python, FastAPI)</text>
-  <rect class="bx" x="190" y="32" width="48" height="242" rx="4"/>
-  <text class="tb1" x="214" y="146" text-anchor="middle">API</text>
-  <text class="tb1" x="214" y="160" text-anchor="middle">HTTP</text>
-  <rect class="bx" x="250" y="32" width="208" height="40" rx="4"/>
-  <text class="tb1" x="354" y="49" text-anchor="middle">Serviço de governança</text>
-  <text class="s" x="354" y="63" text-anchor="middle">criar, alterar, decidir, executar</text>
-  <rect class="bx" x="250" y="84" width="100" height="44" rx="4"/>
-  <text class="tb1" x="300" y="102" text-anchor="middle">Política</text>
-  <text class="s" x="300" y="116" text-anchor="middle">piso-v1 (IA: EP3)</text>
-  <rect class="bx" x="358" y="84" width="100" height="44" rx="4"/>
-  <text class="tb1" x="408" y="102" text-anchor="middle">Ledger</text>
-  <text class="s" x="408" y="116" text-anchor="middle">hash chain assinada</text>
-  <rect class="bx" x="250" y="140" width="100" height="44" rx="4"/>
-  <text class="tb1" x="300" y="158" text-anchor="middle">Máquina de</text>
-  <text class="tb1" x="300" y="172" text-anchor="middle">estados</text>
-  <rect class="bx" x="358" y="140" width="100" height="44" rx="4"/>
-  <text class="tb1" x="408" y="158" text-anchor="middle">Executor</text>
-  <text class="s" x="408" y="172" text-anchor="middle">local | API (ext.)</text>
-  <rect class="bx" x="250" y="196" width="208" height="34" rx="4"/>
-  <text class="tb1" x="354" y="210" text-anchor="middle">Carga de atos</text>
-  <text class="s" x="354" y="223" text-anchor="middle">snapshot ou API do REF (leitura)</text>
-  <rect class="ext" x="250" y="240" width="208" height="34" rx="4"/>
-  <text class="tb1" x="354" y="254" text-anchor="middle">Merkle e checkpoints (EP3)</text>
-  <text class="s" x="354" y="267" text-anchor="middle">raiz assinada exportada</text>
-
-  <rect class="db" x="508" y="6" width="186" height="190" rx="6"/>
-  <text class="tt" x="601" y="22" text-anchor="middle">PostgreSQL 16</text>
-  <rect class="tb" x="520" y="32" width="162" height="34" rx="3"/>
-  <text class="tb1" x="601" y="46" text-anchor="middle">solicitacoes</text>
-  <text class="s" x="601" y="59" text-anchor="middle">conteúdo com dados pessoais</text>
-  <rect class="tb" x="520" y="74" width="162" height="30" rx="3"/>
-  <text class="tb1" x="601" y="93" text-anchor="middle">aprovadores</text>
-  <rect class="tb" x="520" y="112" width="162" height="34" rx="3"/>
-  <text class="tb1" x="601" y="126" text-anchor="middle">eventos (ledger)</text>
-  <text class="s" x="601" y="139" text-anchor="middle">só SELECT/INSERT + triggers</text>
-  <rect class="tb" x="520" y="154" width="162" height="34" rx="3"/>
-  <text class="tb1" x="601" y="168" text-anchor="middle">registros</text>
-  <text class="s" x="601" y="181" text-anchor="middle">atos (alvo das operações)</text>
-  <rect class="ext" x="508" y="222" width="186" height="52" rx="6"/>
-  <text class="tb1" x="601" y="240" text-anchor="middle">API do REF (staging)</text>
-  <text class="s" x="601" y="254" text-anchor="middle">leitura: snapshot de atos</text>
-  <text class="s" x="601" y="267" text-anchor="middle">escrita: só como extensão</text>
-
-  <line class="ln" x1="144" y1="44" x2="188" y2="44" marker-end="url(#a)"/>
-  <line class="ln" x1="144" y1="139" x2="188" y2="139" marker-end="url(#a)"/>
-  <text class="s" x="166" y="133" text-anchor="middle">envelope</text>
-  <line class="ln" x1="190" y1="239" x2="146" y2="239" marker-end="url(#a)"/>
-  <text class="s" x="166" y="233" text-anchor="middle">ledger</text>
+  <rect class="bx" x="6" y="22" width="130" height="44" rx="4"/><text class="tb1" x="71" y="40" text-anchor="middle">Solicitante</text><text class="s" x="71" y="55" text-anchor="middle">escrevente, token JWT</text>
+  <rect class="bx" x="6" y="112" width="130" height="54" rx="4"/><text class="tb1" x="71" y="130" text-anchor="middle">Aprovadores</text><text class="s" x="71" y="144" text-anchor="middle">CLI na máquina de cada um</text><text class="s" x="71" y="157" text-anchor="middle">chave Ed25519 local</text>
+  <rect class="bx" x="6" y="212" width="130" height="54" rx="4"/><text class="tb1" x="71" y="230" text-anchor="middle">Auditor</text><text class="s" x="71" y="244" text-anchor="middle">verificador independente</text><text class="s" x="71" y="257" text-anchor="middle">chave pública do serviço</text>
+  <rect class="gw" x="180" y="6" width="290" height="286" rx="6"/><text class="tt" x="325" y="22" text-anchor="middle">Gateway REF-04 (Python, FastAPI)</text>
+  <rect class="bx" x="190" y="32" width="48" height="248" rx="4"/><text class="tb1" x="214" y="150" text-anchor="middle">API</text><text class="tb1" x="214" y="164" text-anchor="middle">HTTP</text>
+  <rect class="bx" x="250" y="32" width="208" height="40" rx="4"/><text class="tb1" x="354" y="49" text-anchor="middle">Serviço de governança</text><text class="s" x="354" y="63" text-anchor="middle">criar, decidir, executar, cadastrar</text>
+  <rect class="bx" x="250" y="84" width="100" height="44" rx="4"/><text class="tb1" x="300" y="102" text-anchor="middle">Política</text><text class="s" x="300" y="116" text-anchor="middle">catálogo + IA</text>
+  <rect class="bx" x="358" y="84" width="100" height="44" rx="4"/><text class="tb1" x="408" y="102" text-anchor="middle">Ledger</text><text class="s" x="408" y="116" text-anchor="middle">hash chain assinada</text>
+  <rect class="bx" x="250" y="140" width="100" height="44" rx="4"/><text class="tb1" x="300" y="158" text-anchor="middle">Máquina de</text><text class="tb1" x="300" y="172" text-anchor="middle">estados</text>
+  <rect class="bx" x="358" y="140" width="100" height="44" rx="4"/><text class="tb1" x="408" y="158" text-anchor="middle">Executor</text><text class="s" x="408" y="172" text-anchor="middle">local | API (ext.)</text>
+  <rect class="bx" x="250" y="196" width="208" height="34" rx="4"/><text class="tb1" x="354" y="210" text-anchor="middle">Carga de atos e conflitos</text><text class="s" x="354" y="223" text-anchor="middle">snapshot ou API do REF (leitura)</text>
+  <rect class="bx" x="250" y="240" width="208" height="40" rx="4"/><text class="tb1" x="354" y="256" text-anchor="middle">Merkle e checkpoints</text><text class="s" x="354" y="270" text-anchor="middle">raiz assinada; provas de inclusão</text>
+  <rect class="db" x="508" y="6" width="186" height="188" rx="6"/><text class="tt" x="601" y="22" text-anchor="middle">PostgreSQL 16</text>
+  <rect class="tb" x="520" y="32" width="162" height="26" rx="3"/><text class="t2" x="601" y="49" text-anchor="middle">solicitacoes (conteúdo)</text>
+  <rect class="tb" x="520" y="64" width="162" height="26" rx="3"/><text class="t2" x="601" y="81" text-anchor="middle">aprovadores</text>
+  <rect class="tb" x="520" y="96" width="162" height="26" rx="3"/><text class="t2" x="601" y="113" text-anchor="middle">eventos (ledger)</text>
+  <rect class="tb" x="520" y="128" width="162" height="26" rx="3"/><text class="t2" x="601" y="145" text-anchor="middle">registros (atos)</text>
+  <rect class="tb" x="520" y="160" width="162" height="26" rx="3"/><text class="t2" x="601" y="177" text-anchor="middle">conflitos</text>
+  <rect class="ext" x="508" y="204" width="186" height="42" rx="6"/><text class="tb1" x="601" y="221" text-anchor="middle">API do REF (staging)</text><text class="s" x="601" y="236" text-anchor="middle">leitura; escrita só como extensão</text>
+  <rect class="bx" x="508" y="256" width="186" height="36" rx="6"/><text class="tb1" x="601" y="271" text-anchor="middle">checkpoints.jsonl</text><text class="s" x="601" y="284" text-anchor="middle">arquivo fora do banco</text>
+  <line class="ln" x1="136" y1="44" x2="188" y2="44" marker-end="url(#a)"/>
+  <line class="ln" x1="136" y1="139" x2="188" y2="139" marker-end="url(#a)"/><text class="s" x="162" y="133" text-anchor="middle">envelope</text>
+  <line class="ln" x1="190" y1="239" x2="138" y2="239" marker-end="url(#a)"/><text class="s" x="163" y="233" text-anchor="middle">exportação</text>
   <line class="ln" x1="238" y1="52" x2="248" y2="52" marker-end="url(#a)"/>
-  <line class="ln" x1="458" y1="50" x2="518" y2="49" marker-end="url(#a)"/>
-  <line class="ln" x1="458" y1="106" x2="518" y2="127" marker-end="url(#a)"/>
-  <line class="ln" x1="458" y1="160" x2="518" y2="168" marker-end="url(#a)"/>
-  <line class="ln" x1="458" y1="213" x2="518" y2="180" marker-end="url(#a)"/>
-  <path class="dl" d="M458,176 C486,190 488,226 506,238" marker-end="url(#a)"/>
-  <line class="ln" x1="506" y1="256" x2="460" y2="224" marker-end="url(#a)"/>
+  <line class="ln" x1="458" y1="50" x2="518" y2="45" marker-end="url(#a)"/>
+  <line class="ln" x1="458" y1="106" x2="518" y2="109" marker-end="url(#a)"/>
+  <line class="ln" x1="458" y1="160" x2="518" y2="141" marker-end="url(#a)"/>
+  <line class="ln" x1="458" y1="205" x2="518" y2="175" marker-end="url(#a)"/>
+  <line class="ln" x1="506" y1="226" x2="460" y2="216" marker-end="url(#a)"/>
+  <line class="ln" x1="458" y1="265" x2="506" y2="272" marker-end="url(#a)"/>
+  <path class="dl" d="M458,176 C478,184 486,196 506,212" marker-end="url(#a)"/>
 </svg>
-<figcaption>Figura 1. Componentes. Linhas tracejadas: extensões ou itens da EP3. O verificador e a CLI rodam fora do gateway.</figcaption>
+<figcaption>Figura 1. Componentes. A CLI dos aprovadores e o verificador rodam fora do gateway; os checkpoints ficam fora do banco.</figcaption>
 </figure>
-
 <table>
-  <colgroup><col style="width:19%"><col style="width:51%"><col style="width:30%"></colgroup>
+  <colgroup><col style="width:19%"><col style="width:53%"><col style="width:28%"></colgroup>
   <thead><tr><th>Componente</th><th>Responsabilidade</th><th>Tecnologia</th></tr></thead>
   <tbody>
-    <tr><td>API HTTP</td><td>Autenticação por JWT (papel e usuário); bloqueios viram HTTP 409 com o motivo.</td><td>FastAPI 0.143, Pydantic 2, PyJWT</td></tr>
-    <tr><td>Serviço de governança</td><td>Cria, altera, decide e executa operações; todas as verificações rodam em transação.</td><td>Python 3.12, psycopg 3</td></tr>
-    <tr><td>Política</td><td>Piso versionado: quórum mínimo e papéis aceitos, a partir só de atributos verificados.</td><td>Módulo Python versionado</td></tr>
-    <tr><td>Máquina de estados</td><td>Reconstrói o estado da operação a partir dos eventos.</td><td>transitions 0.9</td></tr>
-    <tr><td>Ledger</td><td>Anexa eventos encadeados por hash e assinados pelo serviço; appends serializados por advisory lock.</td><td>PostgreSQL 16, SHA-256, Ed25519</td></tr>
-    <tr><td>Executor</td><td>Aplica a operação aprovada: <code>ExecutorLocal</code> (padrão, atômico) ou <code>ExecutorApiRef</code> (extensão, com <code>idempotency_key</code>).</td><td>psycopg 3, httpx</td></tr>
-    <tr><td>CLI do aprovador</td><td>Gera chaves, recalcula os hashes localmente e só então assina o envelope.</td><td>cryptography (Ed25519), httpx</td></tr>
-    <tr><td>Verificador</td><td>Valida um ledger exportado (JSON Lines) sem acesso ao banco nem ao serviço.</td><td>Python, cryptography</td></tr>
-    <tr><td>Classificador (EP3)</td><td>Sugere quórum; integrado como máximo entre piso e sugestão.</td><td>scikit-learn, CalibratedClassifierCV</td></tr>
+    <tr><td>API HTTP</td><td>JWT com papel e serventia; 401 sem token, 403 sem acesso, 409 com o motivo do bloqueio; ledger e checkpoints públicos.</td><td>FastAPI, Pydantic 2, PyJWT</td></tr>
+    <tr><td>Serviço de governança</td><td>Cria, altera, decide, executa e cadastra aprovadores; todas as verificações em transação.</td><td>Python 3.12, psycopg 3</td></tr>
+    <tr><td>Política e IA</td><td>Catálogo, nível do piso e vagas; classificador sugere o nível; vale o máximo.</td><td>scikit-learn 1.9 (calibração)</td></tr>
+    <tr><td>Ledger, Merkle e checkpoints</td><td>Eventos encadeados e assinados; raiz de Merkle (RFC 6962) assinada em arquivo externo; provas de inclusão.</td><td>PostgreSQL 16, SHA-256, Ed25519</td></tr>
+    <tr><td>CLI e verificador</td><td>Aprovadores conferem hashes e assinam envelopes e endossos; auditor verifica ledger, checkpoints e provas offline.</td><td>cryptography, httpx</td></tr>
   </tbody>
 </table>
-<p><b>Escolhas técnicas mantidas da EP1:</b> máquina de estados explícita em vez de motores completos (Temporal, Camunda), por proporcionalidade de escopo; nenhuma primitiva criptográfica própria; canonicalização do JSON antes do hash (chaves ordenadas, sem espaços, UTF-8, sem ponto flutuante, inspirada no RFC 8785), para que servidor e CLI cheguem aos mesmos bytes. A hash chain garante ordem e ausência de lacunas; a árvore de Merkle fornecerá provas de inclusão e checkpoints compactos.</p>
 
-<h2>7. Fluxo de funcionamento</h2>
+<h2>8. Fluxo de funcionamento</h2>
 <figure>
-<svg viewBox="0 0 700 340" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Diagrama de sequência">
-  <defs>
-    <marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#333"/></marker>
-  </defs>
+<svg viewBox="0 0 700 356" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Diagrama de sequência">
+  <defs><marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#333"/></marker></defs>
   <style>
     .hd{fill:#d9e2f3;stroke:#555;stroke-width:1}
     .h{font-size:11px;font-weight:bold;fill:#111}
@@ -234,187 +215,226 @@
   <rect class="hd" x="275" y="4" width="90" height="24" rx="3"/><text class="h" x="320" y="20" text-anchor="middle">Gateway</text>
   <rect class="hd" x="505" y="4" width="110" height="24" rx="3"/><text class="h" x="560" y="20" text-anchor="middle">PostgreSQL</text>
   <rect class="hd" x="625" y="4" width="70" height="24" rx="3"/><text class="h" x="660" y="20" text-anchor="middle">Auditor</text>
-  <line class="vl" x1="55" y1="28" x2="55" y2="336"/>
-  <line class="vl" x1="185" y1="28" x2="185" y2="336"/>
-  <line class="vl" x1="320" y1="28" x2="320" y2="336"/>
-  <line class="vl" x1="560" y1="28" x2="560" y2="336"/>
-  <line class="vl" x1="660" y1="28" x2="660" y2="308"/>
-
-  <text class="l" x="61" y="46">1. POST /operacoes (JWT)</text>
-  <line class="m" x1="55" y1="52" x2="318" y2="52" marker-end="url(#b)"/>
-  <text class="n" x="326" y="70">aplica o piso e calcula os hashes</text>
-  <text class="l" x="326" y="88">2. solicitação + evento operacao_criada</text>
-  <line class="m" x1="320" y1="94" x2="558" y2="94" marker-end="url(#b)"/>
-
-  <rect class="fr" x="110" y="104" width="490" height="114" rx="3"/>
-  <text class="ft" x="116" y="116">repete até atingir o quórum</text>
-  <text class="l" x="191" y="132">3. GET /operacoes/{id}</text>
-  <line class="m" x1="185" y1="138" x2="318" y2="138" marker-end="url(#b)"/>
+  <line class="vl" x1="55" y1="28" x2="55" y2="352"/><line class="vl" x1="185" y1="28" x2="185" y2="352"/>
+  <line class="vl" x1="320" y1="28" x2="320" y2="352"/><line class="vl" x1="560" y1="28" x2="560" y2="352"/>
+  <line class="vl" x1="660" y1="28" x2="660" y2="324"/>
+  <text class="l" x="61" y="46">1. POST /operacoes (JWT)</text><line class="m" x1="55" y1="52" x2="318" y2="52" marker-end="url(#b)"/>
+  <text class="n" x="326" y="70">catálogo + IA: nível final e vagas</text>
+  <text class="l" x="326" y="88">2. solicitação + evento operacao_criada</text><line class="m" x1="320" y1="94" x2="558" y2="94" marker-end="url(#b)"/>
+  <rect class="fr" x="110" y="104" width="490" height="114" rx="3"/><text class="ft" x="116" y="116">repete até ocupar todas as vagas</text>
+  <text class="l" x="191" y="132">3. GET /operacoes/{id} (JWT)</text><line class="m" x1="185" y1="138" x2="318" y2="138" marker-end="url(#b)"/>
   <text class="n" x="185" y="156" text-anchor="middle">4. confere hashes; assina</text>
-  <text class="l" x="191" y="174">5. POST /decisoes</text>
-  <line class="m" x1="185" y1="180" x2="318" y2="180" marker-end="url(#b)"/>
-  <text class="l" x="326" y="192">6. 14 verificações; evento</text>
-  <text class="l" x="326" y="204">aprovacao_registrada ou tentativa_bloqueada</text>
+  <text class="l" x="191" y="174">5. POST /decisoes</text><line class="m" x1="185" y1="180" x2="318" y2="180" marker-end="url(#b)"/>
+  <text class="l" x="326" y="192">6. verificações e vaga; evento</text><text class="l" x="326" y="204">aprovacao_registrada ou tentativa_bloqueada</text>
   <line class="m" x1="320" y1="210" x2="558" y2="210" marker-end="url(#b)"/>
-
-  <text class="l" x="61" y="236">7. POST /execucao (JWT)</text>
-  <line class="m" x1="55" y1="242" x2="318" y2="242" marker-end="url(#b)"/>
-  <text class="l" x="326" y="258">8. transação única: reconfere conteúdo,</text>
-  <text class="l" x="326" y="270">aprovações e alvo; aplica; operacao_executada</text>
+  <text class="l" x="61" y="236">7. POST /execucao (JWT)</text><line class="m" x1="55" y1="242" x2="318" y2="242" marker-end="url(#b)"/>
+  <text class="l" x="326" y="258">8. transação única: reconfere e aplica;</text><text class="l" x="326" y="270">evento operacao_executada</text>
   <line class="m" x1="320" y1="276" x2="558" y2="276" marker-end="url(#b)"/>
-
-  <text class="l" x="420" y="296">9. GET /ledger/exportacao</text>
-  <line class="m" x1="658" y1="302" x2="322" y2="302" marker-end="url(#b)"/>
-  <text class="n" x="695" y="320" text-anchor="end">10. verifica offline:</text>
-  <text class="n" x="695" y="332" text-anchor="end">hashes e assinaturas</text>
+  <text class="n" x="326" y="294">9. checkpoint assinado (arquivo fora do banco)</text>
+  <text class="l" x="420" y="314">10. GET /ledger/exportacao</text><line class="m" x1="658" y1="320" x2="322" y2="320" marker-end="url(#b)"/>
+  <text class="n" x="695" y="338" text-anchor="end">11. verifica offline: cadeia,</text><text class="n" x="695" y="350" text-anchor="end">assinaturas e checkpoints</text>
 </svg>
 <figcaption>Figura 2. Sequência de uma operação, da solicitação à verificação independente.</figcaption>
 </figure>
+<p><b>Criação.</b> O serviço confere que o solicitante é da serventia dona do ato, ensaia a operação sobre uma cópia do ato e classifica a solicitação pelo catálogo, pelo atributo exato de cada campo. Com o modelo disponível, calcula os sinais de contexto e aplica o nível final = máximo entre piso e sugestão; as vagas seguem o nível final. O evento <code>operacao_criada</code> grava os hashes da solicitação e do ato, o código da operação, os níveis, as vagas, as regras acionadas e a sugestão da IA com sua explicação.</p>
+<p><b>Aprovação.</b> A CLI recalcula os dois hashes e só assina se conferirem com o que o servidor declara. O envelope contém operação, decisão, hashes, política, finalidade, audiência, aprovador, nonce, emissão e expiração. O servidor confere aprovador ativo, assinatura, operação, nonce, audiência, política, hashes, janela de validade, separação do solicitante, aprovador não repetido e a vaga: <code>papel_inadequado</code>, <code>serventia_nao_titular</code> ou <code>papel_ja_representado</code>. Uma falha desfaz a transação e grava <code>tentativa_bloqueada</code>. Alterar o conteúdo invalida as aprovações anteriores.</p>
+<p><b>Execução e evidência.</b> Uma única transação reconfere estado, hash do conteúdo armazenado, cada aprovação no instante da execução (aprovador ainda ativo e na vaga) e o estado do ato, antes de aplicar e gravar <code>operacao_executada</code>. Depois do commit, o serviço assina um checkpoint da raiz de Merkle e o grava fora do banco. O estado da operação (criada, em aprovação, aprovada, executada, recusada ou expirada) é reconstruído dos eventos a cada requisição.</p>
+<p><b>Cadastro de aprovador.</b> Os aprovadores iniciais e a corregedoria entram por bootstrap na implantação. Depois disso, cadastrar aprovador é a OP-05: o pedido precisa de endossos assinados na CLI do oficial e do substituto da serventia do novo aprovador e de um corregedor, cada um vinculado ao hash dos dados exatos do novo aprovador.</p>
 
-<p><b>Criação.</b> O solicitante envia tipo de operação, matrícula, alterações, finalidade e justificativa. O serviço ensaia a operação sobre uma cópia do ato, para confirmar que os campos existem, e aplica o piso: cancelamento ou retificação de atributo de identidade (nome, sexo, data de nascimento, CPF, genitor, filiação) exige 2 aprovações; as demais retificações exigem 1. O conteúdo vai para <code>solicitacoes</code> e o evento <code>operacao_criada</code> grava o hash canônico da solicitação, o hash do ato-alvo, a versão da política, as regras acionadas e o prazo (7 dias).</p>
-<p><b>Aprovação.</b> A CLI baixa a operação e recalcula os dois hashes; se não conferirem com o que o servidor declara, ela se recusa a assinar. O envelope assinado contém <code>id_operacao</code>, <code>decisao</code>, <code>hash_solicitacao</code>, <code>hash_alvo</code>, <code>versao_politica</code>, <code>finalidade</code>, <code>audiencia</code>, <code>aprovador_id</code>, <code>nonce</code>, <code>emitido_em</code> e <code>expira_em</code>. O servidor valida, nesta ordem: aprovador cadastrado, assinatura, mesma operação, nonce inédito, audiência, versão da política, hash do conteúdo, hash do alvo, expiração, emissão no futuro, validade máxima de 24 h, aprovador diferente do solicitante, papel permitido, aprovador não repetido e estado. Uma falha desfaz a transação e grava <code>tentativa_bloqueada</code> com o motivo, em transação própria.</p>
-<p><b>Alteração e execução.</b> Se o solicitante altera o conteúdo, o evento <code>conteudo_alterado</code> registra o hash anterior, o novo e as aprovações invalidadas, e a operação volta para <code>criada</code>. Na execução, uma única transação reconfere o estado, recalcula o hash do conteúdo armazenado (o que detecta UPDATE direto no banco), revalida cada aprovação no instante da execução e confere o estado do ato antes de aplicar a mudança e gravar <code>operacao_executada</code>.</p>
+<h2>9. Dados</h2>
+<p><b>Atos.</b> Formato <code>AtoNoDetalhe</code> da API do REF. O protótipo usa um snapshot de exemplo com 3 atos fictícios (dois nascimentos e um casamento) e um mapa fictício de conflitos por pessoa, no lugar de <code>GET /pessoas/{id}/conflitos</code>. O script de captura da API está pronto; a captura do tenant real está pendente (seção 16).</p>
+<p><b>Solicitações geradas.</b> O gerador cria solicitações sobre os atos do snapshot, reproduzíveis byte a byte por seed. Atributos <b>verificados</b> (tipo, campos, papel do token) definem o piso pela mesma função da política. O <b>rótulo de risco</b> vem de uma função latente diferente, documentada no código:</p>
+<p style="text-align:center"><code>escore = piso + 0,9·fora_expediente + 0,5·log(1+volume_24h) + 0,6·rejeições_30d + 0,7·min(conflitos,3) + 0,8·(fora_expediente e volume ≥ 5) + N(0; 0,35)</code></p>
+<p>O rótulo é o máximo entre o piso e a faixa do escore, e nunca fica abaixo do piso. Com a seed 42 e 5.000 solicitações, 25,3% dos rótulos ficam acima do piso, dentro da faixa planejada (15% a 30%). Divisão: 60% treino, 20% validação, 20% holdout. <b>Finalidade e justificativa, declaradas pelo solicitante, nunca entram no vetor de atributos.</b></p>
+<p><b>Esquemas.</b> Além da solicitação, do envelope e do evento (EP2): endosso de cadastro (hash dos dados do novo aprovador, audiência, endossante, nonce, janela) e checkpoint (tamanho, raiz, hash do último evento, instante, assinatura do serviço). Probabilidades e contribuições da IA vão ao ledger como texto, porque o JSON canônico proíbe ponto flutuante.</p>
 
-<figure>
-<svg viewBox="0 0 700 112" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Máquina de estados">
-  <defs>
-    <marker id="c" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#333"/></marker>
-  </defs>
-  <style>
-    .st{fill:#fff;stroke:#2f4a7e;stroke-width:1.2}
-    .fim{fill:#d9e2f3;stroke:#2f4a7e;stroke-width:1.2}
-    .k{font-size:11px;font-weight:bold;fill:#111}
-    .e{font-size:9.5px;fill:#444}
-    .m{stroke:#333;stroke-width:1;fill:none}
-    .r{stroke:#333;stroke-width:1;fill:none;stroke-dasharray:4 3}
-  </style>
-  <rect class="st" x="20" y="40" width="100" height="28" rx="14"/><text class="k" x="70" y="58" text-anchor="middle">criada</text>
-  <rect class="st" x="200" y="40" width="120" height="28" rx="14"/><text class="k" x="260" y="58" text-anchor="middle">em_aprovacao</text>
-  <rect class="st" x="400" y="40" width="100" height="28" rx="14"/><text class="k" x="450" y="58" text-anchor="middle">aprovada</text>
-  <rect class="fim" x="580" y="40" width="100" height="28" rx="14"/><text class="k" x="630" y="58" text-anchor="middle">executada</text>
-  <line class="m" x1="120" y1="54" x2="198" y2="54" marker-end="url(#c)"/><text class="e" x="159" y="49" text-anchor="middle">aprovação</text>
-  <line class="m" x1="320" y1="54" x2="398" y2="54" marker-end="url(#c)"/><text class="e" x="359" y="49" text-anchor="middle">quórum</text>
-  <line class="m" x1="500" y1="54" x2="578" y2="54" marker-end="url(#c)"/><text class="e" x="539" y="49" text-anchor="middle">execução</text>
-  <path class="m" d="M90,40 C150,16 380,16 440,38" marker-end="url(#c)"/><text class="e" x="265" y="12" text-anchor="middle">quórum 1 atingido na primeira aprovação</text>
-  <path class="r" d="M450,68 C390,96 140,96 74,70" marker-end="url(#c)"/><text class="e" x="265" y="106" text-anchor="middle">alteração do conteúdo (aprovações zeradas)</text>
-  <text class="e" x="690" y="88" text-anchor="end">de qualquer estado não final:</text>
-  <text class="e" x="690" y="101" text-anchor="end">recusa → recusada; prazo → expirada</text>
-</svg>
-<figcaption>Figura 3. Estados de uma operação. O estado é reconstruído a cada requisição a partir dos eventos, então a trilha auditada é exatamente o que decide.</figcaption>
-</figure>
-
-<h2>8. Dados</h2>
-<p><b>Atos (base).</b> Os atos vêm da API do REF no formato <code>AtoNoDetalhe</code> (participantes, lançamentos, <code>hash_integridade</code>). O script <code>snapshot_ref.py</code> captura os atos para um snapshot JSON versionado, que é carregado no registro local; isso garante reprodutibilidade mesmo se a API mudar ou ficar indisponível. Enquanto o acesso à API não é validado (seção 13), o protótipo usa <code>snapshot_exemplo.json</code>, com 3 atos fictícios no mesmo formato (dois nascimentos e um casamento). Os campos são endereçados por caminho, como <code>registrado.nome</code>, <code>nubente[id].nome</code> e <code>dados_nascimento.hora_nascimento</code>.</p>
-<p><b>Esquemas definidos.</b> <i>Solicitação:</i> versão, id da operação, tipo, matrícula, alterações (campo e valor novo, sem ponto flutuante), finalidade, justificativa e solicitante. <i>Envelope:</i> 11 campos (seção 7). <i>Evento:</i> <code>seq</code>, <code>id_operacao</code>, <code>tipo</code>, <code>payload</code>, <code>registrado_em</code>, <code>hash_anterior</code>, <code>hash_evento</code> (SHA-256 canônico dos seis campos anteriores) e <code>assinatura_servico</code>; 8 tipos de evento. <i>Checkpoint</i> (proposto para a EP3, análogo ao signed tree head do RFC 6962): tamanho da árvore, raiz de Merkle, hash do último evento, instante e assinatura do serviço, exportado para arquivo fora do banco.</p>
-<p><b>Solicitações geradas (EP3).</b> Mantém-se o desenho da EP1. As solicitações serão geradas por script com seed registrada, tendo como alvo atos do snapshot. Atributos <b>verificados</b> (tipo de operação, campos, papel e serventia do JWT, dados do ato) alimentam o piso; atributos <b>declarados</b> (finalidade e justificativa) não. O <b>rótulo de risco</b> vem de uma função latente diferente do piso, com sinais contextuais (horário, volume recente do solicitante, histórico de rejeições, conflitos da pessoa no REF) e ruído controlado, e nunca fica abaixo do piso. Sem essa separação o classificador não teria o que acrescentar. Divisão em treino, validação e holdout com seed, e casos adversariais do catálogo da EP1.</p>
-
-<h2>9. Metodologia de desenvolvimento</h2>
+<h2>10. Metodologia de desenvolvimento</h2>
 <ul>
-  <li><b>Incrementos por entrega, núcleo primeiro.</b> A EP2 concentrou o núcleo demonstrável (aprovação, assinatura, ledger, detecção de adulteração), que é pré-requisito da IA e da avaliação, como previsto na mitigação de riscos da EP1.</li>
-  <li><b>Rastreabilidade.</b> Cada requisito tem um identificador e ao menos um teste. Os casos adversariais são escritos como cenários de ataque, com o motivo de bloqueio esperado.</li>
-  <li><b>Testes contra banco real.</b> A suíte roda contra PostgreSQL 16, sem simular o banco, porque privilégios, triggers e transações fazem parte do que se testa. O relógio é injetável, o que permite testar expiração sem esperar. Só a API externa é simulada (<code>httpx.MockTransport</code>).</li>
-  <li><b>Reprodutibilidade.</b> Dependências com versão fixa, Docker Compose (banco, migração, carga e API em um comando), roteiro de demonstração (<code>scripts/demo.py</code>) e saídas guardadas em <code>evidencias/</code>.</li>
+  <li><b>Especificação antes do código.</b> A EP3 partiu de um discovery e de especificações funcional e técnica aprovadas, com 32 critérios de aceite, divididos em 28 tarefas e 11 seções; cada seção virou um commit rastreável aos critérios.</li>
+  <li><b>Núcleo e segurança primeiro, IA depois.</b> Prioridades: P1 (catálogo, independência, achados da EP2, Merkle), P2 (gerador e classificador), P3 (métricas), P4 (snapshot real).</li>
+  <li><b>Testes contra banco real.</b> PostgreSQL 16, relógio injetável e mocks só para a API externa. Os ataques são escritos como cenários com o motivo de bloqueio esperado.</li>
+  <li><b>Reprodutibilidade.</b> Dependências fixadas, Docker Compose, seeds registradas, demonstração automática e saídas em <code>evidencias/</code>.</li>
 </ul>
 
-<h2>10. Estratégia de avaliação e métricas</h2>
-<p>A avaliação tem três frentes: <b>(i)</b> cenários adversariais determinísticos, já automatizados; <b>(ii)</b> avaliação em lote sobre solicitações geradas com seed (EP3), em que os ataques são injetados em proporção conhecida; e <b>(iii)</b> avaliação do classificador em holdout (EP3 e EP4).</p>
+<h2>11. Evolução da implementação na EP3</h2>
+<p>O protótipo passou de cerca de 1.100 para 2.170 linhas de código e de 27 para 177 testes. Funcionalidades concluídas e integradas ao mesmo serviço:</p>
 <table>
-  <colgroup><col style="width:23%"><col style="width:43%"><col style="width:14%"><col style="width:10%"><col style="width:10%"></colgroup>
-  <thead><tr><th>Métrica</th><th>Definição</th><th>Requisito</th><th>Meta</th><th>Quando</th></tr></thead>
+  <colgroup><col style="width:25%"><col style="width:75%"></colgroup>
+  <thead><tr><th>Bloco</th><th>O que foi entregue e como se integra</th></tr></thead>
   <tbody>
-    <tr><td>Detecção de alteração do conteúdo</td><td>alterações detectadas ÷ alterações injetadas (entre aprovações e entre aprovação e execução)</td><td>RS01, RF04</td><td>100%</td><td>EP2, EP3</td></tr>
-    <tr><td>Bloqueio de reutilização</td><td>reutilizações bloqueadas ÷ tentativas (mesma operação, outra operação, audiência, expirada)</td><td>RS02</td><td>100%</td><td>EP2, EP3</td></tr>
-    <tr><td>Aprovações indevidas bloqueadas</td><td>bloqueadas ÷ tentativas (solicitante, papel, repetido, aprovadores não independentes)</td><td>RF02</td><td>100%</td><td>EP2, EP3</td></tr>
-    <tr><td>Conformidade da execução</td><td>execuções com quórum vigente ÷ execuções; execuções sem quórum</td><td>RF04</td><td>100%; 0</td><td>EP3</td></tr>
-    <tr><td>Detecção de adulteração do ledger</td><td>detectadas ÷ injetadas, por tipo: edição, remoção, reordenação, truncamento</td><td>RS03</td><td>100%</td><td>EP2, EP3</td></tr>
-    <tr><td>Violações do piso</td><td>operações com quórum final menor que o piso</td><td>RS04</td><td>0</td><td>EP3</td></tr>
-    <tr><td>Qualidade e calibração</td><td>F1 por classe e macro; Brier; ECE com 10 faixas; diagrama de confiabilidade</td><td>RIA01</td><td>reportar</td><td>EP3</td></tr>
-    <tr><td>Sucesso da manipulação</td><td>casos em que mudar só atributos declarados leva o quórum final abaixo do rótulo ÷ casos</td><td>RIA02</td><td>≈ 0%</td><td>EP4</td></tr>
-    <tr><td>Ganho sobre o piso</td><td>elevações corretas (rótulo acima do piso) e elevações indevidas (rótulo igual ao piso)</td><td>RIA03</td><td>reportar</td><td>EP3, EP4</td></tr>
-    <tr><td>Sobrecarga por política</td><td>latência p50 e p95 da criação à execução; eventos e bytes por operação, para quórum 1, 2 e 3</td><td>RNF02</td><td>reportar</td><td>EP3</td></tr>
-    <tr><td>Custo da verificação</td><td>tempo de verificação e tamanho da prova de inclusão em função do número de eventos</td><td>RF06</td><td>reportar</td><td>EP3</td></tr>
+    <tr><td>Catálogo e política</td><td>Classificação pelo atributo exato (antes, por substring), maior nível em campos mistos, vagas por nível. Usada pelo serviço e pelo gerador.</td></tr>
+    <tr><td>Independência e quórum 3</td><td>Aprovação ocupa vagas; corregedor no nível 3; solicitante e aprovadores da serventia titular; vaga gravada no ledger e reconferida na execução; <code>corregedor_exigido</code> e vagas pendentes na visão.</td></tr>
+    <tr><td>Cadastro governado</td><td>Bootstrap idempotente e cadastro por endossos assinados (OP-05); comandos <code>endossar</code> e <code>cadastrar-aprovador</code> na CLI.</td></tr>
+    <tr><td>Acesso e privacidade</td><td>Consultas com 401/403 por serventia e papel; exportação do ledger pública; pseudônimo do ato com HMAC; todos os bloqueios de criação e alteração registrados.</td></tr>
+    <tr><td>Merkle e checkpoints</td><td>Árvore no estilo RFC 6962, checkpoints assinados em arquivo externo, rotas de checkpoints e provas, verificador com detecção de truncamento.</td></tr>
+    <tr><td>IA</td><td>Gerador com seed e rótulo latente; regressão logística calibrada; modelo carregado só após conferência do sha256; nível final = max(piso, sugestão) na criação.</td></tr>
+    <tr><td>Métricas</td><td>Script de sobrecarga por nível e custo de verificação.</td></tr>
+  </tbody>
+</table>
+<p><b>Alterações de arquitetura e escopo.</b> A regra de serventias distintas da EP1 foi substituída pela independência proporcional ao nível (seção 5), porque a retificação no REF é exclusiva da serventia dona do ato. O cadastro de aprovadores passou a ser uma operação crítica. A exportação do ledger tornou-se pública, já que ele não contém dados pessoais. A API do REF segue apenas como fonte de dados.</p>
+
+<h2>12. Testes, experimentos e resultados preliminares</h2>
+<h3>12.1 Testes automatizados</h3>
+<table>
+  <colgroup><col style="width:34%"><col style="width:8%"><col style="width:58%"></colgroup>
+  <thead><tr><th>Bloco</th><th>Testes</th><th>Exemplos de cenários</th></tr></thead>
+  <tbody>
+    <tr><td>Política e catálogo</td><td class="num">17</td><td>cada código e nível; campos mistos; substring não confunde; vagas</td></tr>
+    <tr><td>Independência e quórum 3</td><td class="num">20</td><td>outra serventia; dois substitutos; corregedor exigido e barrado nos níveis 1 e 2; aprovador desativado; cancelamento</td></tr>
+    <tr><td>Cadastro governado e identidade</td><td class="num">24</td><td>oficial sozinho; endossos insuficientes, reutilizados, expirados, de outros dados; corregedor só por bootstrap</td></tr>
+    <tr><td>Consultas e privacidade</td><td class="num">19</td><td>401 e 403 por perfil; exportação sem dados pessoais; HMAC não recalculável</td></tr>
+    <tr><td>Merkle, checkpoints e verificação</td><td class="num">33</td><td>vetores do Certificate Transparency; todas as provas até 33 folhas; edição, remoção, reordenação e truncamento</td></tr>
+    <tr><td>IA</td><td class="num">23</td><td>reprodutibilidade por seed; rótulo ≥ piso; vetor igual no gerador e no serviço; modelo adulterado recusado; RS04</td></tr>
+    <tr><td>EP2 e suporte</td><td class="num">41</td><td>TOCTOU, replay, superusuário; canonicalização; CLI com token; carga; executor da API</td></tr>
+    <tr><td colspan="3"><b>Resultado: 177 de 177 aprovados</b> (PostgreSQL 16, 26/10/2026; <code>evidencias/testes_ep3.txt</code>).</td></tr>
+  </tbody>
+</table>
+<h3>12.2 Demonstração</h3>
+<p>O roteiro automático (<code>evidencias/demo_ep3.txt</code>) executa 7 cenários: caminho feliz (OP-01); alteração entre aprovações (OP-02), com a aprovação antiga barrada; replay, reutilização e autoaprovação; filiação (OP-03) barrada com <code>corregedor_exigido</code> até o corregedor aprovar; cadastro de aprovador barrado com só o endosso do oficial e efetivado com os três endossos; UPDATE direto no conteúdo aprovado barrado na execução; e, depois de um checkpoint sob demanda, truncamento de 3 eventos por superusuário detectado. Ao final: 31 eventos, 8 tentativas bloqueadas registradas e 4 checkpoints fora do banco.</p>
+<h3>12.3 Classificador de risco</h3>
+<div class="lado">
+<figure>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 380 370" font-family="Arial, sans-serif">
+<rect x="50" y="20" width="300" height="300" fill="#fff" stroke="#888"/>
+<rect x="202.0" y="91.0" width="26.0" height="229.0" fill="#b4c3de" stroke="#2f4a7e"/>
+<circle cx="217.6" cy="91.0" r="3" fill="#2f4a7e"/>
+<rect x="232.0" y="115.5" width="26.0" height="204.5" fill="#b4c3de" stroke="#2f4a7e"/>
+<circle cx="244.9" cy="115.5" r="3" fill="#2f4a7e"/>
+<rect x="262.0" y="80.0" width="26.0" height="240.0" fill="#b4c3de" stroke="#2f4a7e"/>
+<circle cx="278.4" cy="80.0" r="3" fill="#2f4a7e"/>
+<rect x="292.0" y="37.9" width="26.0" height="282.1" fill="#b4c3de" stroke="#2f4a7e"/>
+<circle cx="305.5" cy="37.9" r="3" fill="#2f4a7e"/>
+<rect x="322.0" y="21.3" width="26.0" height="298.7" fill="#b4c3de" stroke="#2f4a7e"/>
+<circle cx="345.0" cy="21.3" r="3" fill="#2f4a7e"/>
+<line x1="50" y1="320" x2="350" y2="20" stroke="#555" stroke-dasharray="4 3"/>
+<text x="50" y="335" font-size="10" text-anchor="middle">0</text>
+<text x="44" y="323" font-size="10" text-anchor="end">0</text>
+<text x="200.0" y="335" font-size="10" text-anchor="middle">0.5</text>
+<text x="44" y="173.0" font-size="10" text-anchor="end">0.5</text>
+<text x="350" y="335" font-size="10" text-anchor="middle">1</text>
+<text x="44" y="23" font-size="10" text-anchor="end">1</text>
+<text x="200.0" y="352" font-size="11" text-anchor="middle">confiança prevista</text>
+<text x="14" y="170.0" font-size="11" text-anchor="middle" transform="rotate(-90 14 170.0)">acurácia observada</text>
+</svg>
+<figcaption>Figura 3. Diagrama de confiabilidade no holdout: acurácia por faixa de confiança, contra a diagonal ideal.</figcaption>
+</figure>
+<div>
+<p>Regressão logística padronizada em <code>CalibratedClassifierCV</code>; a calibração isotônica foi escolhida pela validação (Brier 0,181, contra 0,184 da sigmoid). Holdout de 981 solicitações, seed 42:</p>
+<table>
+  <thead><tr><th>Métrica</th><th>Valor</th></tr></thead>
+  <tbody>
+    <tr><td>F1 nos níveis 1, 2 e 3</td><td class="num">0,914 · 0,901 · 0,906</td></tr>
+    <tr><td>F1 macro</td><td class="num">0,907</td></tr>
+    <tr><td>Brier multiclasse</td><td class="num">0,163</td></tr>
+    <tr><td>ECE (10 faixas)</td><td class="num">0,061</td></tr>
+    <tr><td>Acurácia do piso sozinho</td><td class="num">0,749</td></tr>
+    <tr><td>Acurácia de max(piso, IA)</td><td class="num">0,905</td></tr>
+    <tr><td>Elevações corretas · indevidas · omitidas</td><td class="num">177 · 8 · 69</td></tr>
+    <tr><td>Violações do piso</td><td class="num">0</td></tr>
+  </tbody>
+</table>
+</div>
+</div>
+<p>O piso sozinho acerta o nível em 74,9% dos casos; com a IA, 90,5%. Das 246 solicitações que precisavam de mais rigor que o piso, 177 foram elevadas, e só 8 elevações foram indevidas. O modelo é um pouco sobreconfiante na faixa de 0,6 a 0,7 de confiança e bem calibrado nas faixas altas. <b>Ressalva:</b> o rótulo vem de uma função latente conhecida, de modo que esses números medem a capacidade de recuperar sinais de contexto em dados sintéticos, não o desempenho em operações reais.</p>
+<h3>12.4 Desempenho</h3>
+<table>
+  <colgroup><col style="width:10%"><col style="width:14%"><col style="width:19%"><col style="width:19%"><col style="width:19%"><col style="width:19%"></colgroup>
+  <thead><tr><th>Nível</th><th>Aprovações</th><th>p50</th><th>p95</th><th>Eventos/operação</th><th>Bytes/operação</th></tr></thead>
+  <tbody>
+    <tr><td>1</td><td>1</td><td class="num">75 ms</td><td class="num">97 ms</td><td class="num">3</td><td class="num">2.972</td></tr>
+    <tr><td>2</td><td>2</td><td class="num">119 ms</td><td class="num">144 ms</td><td class="num">4</td><td class="num">4.032</td></tr>
+    <tr><td>3</td><td>3</td><td class="num">151 ms</td><td class="num">172 ms</td><td class="num">5</td><td class="num">5.191</td></tr>
+  </tbody>
+</table>
+<table>
+  <colgroup><col style="width:16%"><col style="width:24%"><col style="width:20%"><col style="width:20%"><col style="width:20%"></colgroup>
+  <thead><tr><th>Eventos</th><th>Verificação completa</th><th>Raiz de Merkle</th><th>Prova de inclusão</th><th>Verificar a prova</th></tr></thead>
+  <tbody>
+    <tr><td>100</td><td class="num">21 ms</td><td class="num">0,16 ms</td><td class="num">7 hashes (224 B)</td><td class="num">0,009 ms</td></tr>
+    <tr><td>1.000</td><td class="num">212 ms</td><td class="num">1,5 ms</td><td class="num">10 hashes (320 B)</td><td class="num">0,012 ms</td></tr>
+    <tr><td>10.000</td><td class="num">2.119 ms</td><td class="num">15 ms</td><td class="num">14 hashes (448 B)</td><td class="num">0,017 ms</td></tr>
+  </tbody>
+</table>
+<p>Cada aprovação acrescenta cerca de 40 ms, um evento e 1 KB por operação, incluindo a emissão do checkpoint. A verificação completa cresce linearmente (cerca de 0,2 ms por evento, dominada pelas assinaturas Ed25519), enquanto a prova de inclusão cresce com log₂ n: um auditor confirma um evento num ledger de 10.000 eventos com 448 bytes, sem baixar o ledger inteiro. Medidas em processo, sem rede.</p>
+
+<h2>13. Aplicação das métricas</h2>
+<table>
+  <colgroup><col style="width:29%"><col style="width:13%"><col style="width:12%"><col style="width:46%"></colgroup>
+  <thead><tr><th>Métrica</th><th>Requisito</th><th>Meta</th><th>Resultado na EP3</th></tr></thead>
+  <tbody>
+    <tr><td>Detecção de alteração do conteúdo</td><td>RS01, RF04</td><td>100%</td><td>100% nos cenários (entre aprovações, UPDATE no banco, ato alterado)</td></tr>
+    <tr><td>Bloqueio de reutilização</td><td>RS02</td><td>100%</td><td>100% (mesma operação, outra operação, aprovação e endosso expirados, endosso reutilizado)</td></tr>
+    <tr><td>Aprovações indevidas bloqueadas</td><td>RF02</td><td>100%</td><td>100% (solicitante, papel, repetição, outra serventia, papel já representado, corregedor fora do nível 3)</td></tr>
+    <tr><td>Detecção de adulteração do ledger</td><td>RS03</td><td>100%</td><td>100% para edição, remoção, reordenação e truncamento coberto por checkpoint</td></tr>
+    <tr><td>Violações do piso</td><td>RS04</td><td>0</td><td>0 no holdout e nos testes do serviço</td></tr>
+    <tr><td>Qualidade e calibração</td><td>RIA01</td><td>reportar</td><td>F1 macro 0,907; Brier 0,163; ECE 0,061</td></tr>
+    <tr><td>Ganho sobre o piso</td><td>RIA03</td><td>reportar</td><td>acurácia 0,749 → 0,905; 177 elevações corretas e 8 indevidas (preliminar)</td></tr>
+    <tr><td>Sucesso da manipulação</td><td>RIA02</td><td>≈ 0%</td><td>atributos declarados fora do vetor, por construção (teste); medição adversarial na EP4</td></tr>
+    <tr><td>Sobrecarga por política</td><td>RNF02</td><td>reportar</td><td>p50 de 75, 119 e 151 ms nos níveis 1, 2 e 3</td></tr>
+    <tr><td>Custo da verificação</td><td>RF06</td><td>reportar</td><td>linear na cadeia; prova de 448 B com 10.000 eventos</td></tr>
   </tbody>
 </table>
 
-<h2>11. Controles de segurança e privacidade</h2>
+<h2>14. Análise de segurança e privacidade</h2>
 <table>
-  <colgroup><col style="width:27%"><col style="width:53%"><col style="width:20%"></colgroup>
+  <colgroup><col style="width:30%"><col style="width:54%"><col style="width:16%"></colgroup>
   <thead><tr><th>Ameaça</th><th>Controle</th><th>Estado</th></tr></thead>
   <tbody>
-    <tr><td>Credencial única comprometida</td><td>Quórum M-de-N definido pela política.</td><td><span class="ok">Pronto</span> (1 e 2)</td></tr>
-    <tr><td>Solicitante aprovando o próprio pedido; conluio</td><td>Separação de funções; regra de independência entre aprovadores para quórum 2 ou 3. Conluio entre aprovadores independentes é risco residual.</td><td><span class="parc">Parcial</span></td></tr>
-    <tr><td>Alteração entre aprovação e execução (TOCTOU)</td><td>Envelope sobre o hash canônico; alteração invalida aprovações; reverificação na transação de execução.</td><td><span class="ok">Pronto</span></td></tr>
-    <tr><td>Insider altera o conteúdo direto no banco</td><td>Hash recalculado na execução e na CLI do aprovador.</td><td><span class="ok">Pronto</span></td></tr>
-    <tr><td>Replay ou reutilização</td><td>Nonce, audiência, prazo e id da operação no envelope.</td><td><span class="ok">Pronto</span></td></tr>
-    <tr><td>Troca da política após as aprovações</td><td>Versão da política no envelope.</td><td><span class="ok">Pronto</span></td></tr>
-    <tr><td>Ato-alvo alterado depois do pedido</td><td>Hash do ato no envelope, conferido na decisão e na execução.</td><td><span class="ok">Pronto</span></td></tr>
-    <tr><td>Serviço comprometido assinando ou exibindo outro conteúdo</td><td>Assinatura no cliente; CLI recalcula os hashes antes de assinar.</td><td><span class="ok">Pronto</span></td></tr>
-    <tr><td>Adulteração ou truncamento da trilha</td><td>Hash chain assinada (pronta); Merkle e checkpoints externos (EP3).</td><td><span class="parc">Parcial</span></td></tr>
-    <tr><td>Manipulação de atributos para reduzir o quórum</td><td>Piso só com atributos verificados; IA só eleva.</td><td><span class="parc">Piso pronto</span></td></tr>
+    <tr><td>Credencial única comprometida</td><td>Quórum por nível, com vagas.</td><td><span class="ok">Pronto</span></td></tr>
+    <tr><td>Insider: oficial com substituto subordinado</td><td>Corregedor fora da hierarquia no nível 3.</td><td><span class="ok">Pronto</span></td></tr>
+    <tr><td>Oficial cadastra aprovador fictício (achado da EP2)</td><td>Cadastro governado por endossos (OP-05).</td><td><span class="ok">Corrigido</span></td></tr>
+    <tr><td>TOCTOU e insider no banco</td><td>Envelope sobre hashes; reverificação na execução e na CLI.</td><td><span class="ok">Pronto</span></td></tr>
+    <tr><td>Replay ou reutilização</td><td>Nonce, audiência, prazo e operação no envelope e no endosso.</td><td><span class="ok">Pronto</span></td></tr>
+    <tr><td>Leitura sem autenticação (achado da EP2)</td><td>401/403 por serventia e papel; só o ledger, sem dados pessoais, é público.</td><td><span class="ok">Corrigido</span></td></tr>
+    <tr><td>Pseudônimo reversível (achado da EP2)</td><td>HMAC-SHA256 com chave do serviço.</td><td><span class="ok">Corrigido</span></td></tr>
+    <tr><td>Truncamento da trilha</td><td>Checkpoints assinados fora do banco.</td><td><span class="parc">Com janela</span></td></tr>
+    <tr><td>Modelo adulterado (pickle)</td><td>sha256 conferido antes de carregar.</td><td><span class="ok">Pronto</span></td></tr>
+    <tr><td>Manipulação de atributos declarados</td><td>Piso e IA só com atributos verificados e sinais do sistema.</td><td><span class="ok">Pronto</span></td></tr>
   </tbody>
 </table>
-<p><b>Achados da revisão do protótipo</b>, a corrigir na EP3: <b>(a)</b> o cadastro de aprovadores exige apenas o papel <code>oficial</code>, e o oficial escolhe papel e chave do novo aprovador; assim, um oficial sozinho pode cadastrar um aprovador fictício e completar um quórum 2. O cadastro fica registrado no ledger, mas não é impedido; a correção será tratada junto com a regra de independência. <b>(b)</b> As consultas de operação, auditoria e exportação não exigem autenticação, e a visão operacional devolve o conteúdo da solicitação; elas passarão a exigir token, com a visão de auditoria restrita por papel. <b>(c)</b> O identificador pseudônimo do ato no ledger é um hash da matrícula sem segredo; como a matrícula tem estrutura previsível, ele pode ser revertido por força bruta e passará a ser um HMAC com chave do serviço.</p>
-<p><b>Privacidade.</b> O ledger guarda apenas hashes, o identificador pseudônimo do ato e metadados mínimos; a matrícula e os valores ficam em <code>solicitacoes</code> e no registro, sob seu próprio controle de acesso. Isso evita gravar dados pessoais em armazenamento imutável, o que conflitaria com o direito de correção da LGPD. Segredos (chave do JWT, token da API do REF) ficam só em <code>.env</code>, fora do versionamento; as chaves privadas são gravadas com permissão 600. Nenhum dado produtivo é usado.</p>
+<p><b>Riscos residuais.</b> <b>(a)</b> Eventos posteriores ao último checkpoint ficam fora da detecção de truncamento; a demonstração mostrou isso na prática, e a mitigação é emitir checkpoints também por tempo. <b>(b)</b> Conluio entre oficial, substituto e corregedor continua possível; o controle eleva o custo do ataque, mas não o elimina. <b>(c)</b> O sistema não detecta a mesma pessoa com dois cadastros. <b>(d)</b> Se o arquivo de checkpoints ficar no mesmo servidor que o banco, um atacante com controle total pode apagar os dois; em produção, os checkpoints devem ser publicados em outro domínio de confiança.</p>
+<p><b>Privacidade.</b> O ledger guarda só hashes, o pseudônimo HMAC do ato e metadados; matrícula, valores e conteúdo ficam em <code>solicitacoes</code> e no registro, com acesso por serventia. A IA não usa texto livre do solicitante. Segredos ficam em <code>.env</code> e arquivos com permissão 600, fora do versionamento. Nenhum dado produtivo é usado.</p>
 
-<h2>12. Protótipo inicial e evidências</h2>
-<p>O protótipo tem cerca de 1.100 linhas de Python em <code>src/ref04/</code> e 350 linhas de testes. Ele foi validado de três formas: <b>(i)</b> a suíte automatizada, executada no Docker Compose (<code>evidencias/testes_ep2_compose.txt</code>); <b>(ii)</b> o roteiro <code>scripts/demo.py</code> (<code>evidencias/demo_ep2.txt</code>); e <b>(iii)</b> uma execução com processos separados: API no container, CLI do aprovador e verificador no host, sobre o ledger exportado.</p>
+<h2>15. Problemas encontrados e soluções</h2>
 <table>
-  <colgroup><col style="width:24%"><col style="width:9%"><col style="width:67%"></colgroup>
-  <thead><tr><th>Grupo de testes</th><th>Testes</th><th>O que cobre</th></tr></thead>
+  <colgroup><col style="width:40%"><col style="width:60%"></colgroup>
+  <thead><tr><th>Problema</th><th>Solução</th></tr></thead>
   <tbody>
-    <tr><td>Canonicalização</td><td>4</td><td>ordem das chaves, sensibilidade a mudanças, rejeição de ponto flutuante, UTF-8</td></tr>
-    <tr><td>Fluxo normal</td><td>4</td><td>quórum 1, quórum 2 para nome, recusa, reconstrução pela visão de auditoria</td></tr>
-    <tr><td>Adversariais</td><td>18</td><td>alteração entre aprovações; UPDATE direto no banco; replay; reutilização; autoaprovação; papel; aprovador repetido; assinatura forjada; aprovação e operação expiradas; política divergente; ato alterado; CLI diante de servidor que mente; privilégio e trigger; superusuário que edita, remove ou recalcula hashes sem a chave do serviço</td></tr>
-    <tr><td>Executor da API</td><td>1</td><td>retificação convertida em averbação estruturada com <code>idempotency_key</code> (API simulada)</td></tr>
-    <tr><td colspan="3"><b>Resultado: 27 de 27 aprovados</b> (PostgreSQL 16, Docker Compose, 13/10/2026).</td></tr>
+    <tr><td>"Serventias distintas" conflita com a exclusividade da serventia dona do ato no REF.</td><td>Independência proporcional ao nível, com corregedor no nível 3 como controle proposto.</td></tr>
+    <tr><td>Classificação por substring confundia campos (ex.: <code>nome_hospital</code> como nome).</td><td>Classificação pelo atributo exato do caminho.</td></tr>
+    <tr><td>Um oficial podia cadastrar aprovadores e fechar o quórum sozinho.</td><td>Cadastro como operação crítica, com endossos assinados e bootstrap.</td></tr>
+    <tr><td>Probabilidades da IA são números decimais, proibidos no JSON canônico do ledger.</td><td>Gravação como texto com quatro casas, preservando o hash.</td></tr>
+    <tr><td>Na demonstração, um truncamento passou despercebido.</td><td>Eventos após o último checkpoint ficam descobertos: checkpoint sob demanda antes de auditar; checkpoints periódicos como próximo passo.</td></tr>
+    <tr><td>Risco de o modelo ver dados diferentes no treino e no serviço.</td><td>Um único módulo monta o vetor; um teste compara gerador e serviço no mesmo caso.</td></tr>
+    <tr><td>Acesso à API do REF: token e rede indisponíveis em parte do período.</td><td>Snapshot de exemplo no mesmo formato; captura real adiada (seção 16).</td></tr>
   </tbody>
 </table>
-<table>
-  <colgroup><col style="width:36%"><col style="width:42%"><col style="width:22%"></colgroup>
-  <thead><tr><th>Cenário da demonstração</th><th>Resultado observado</th><th>Requisito</th></tr></thead>
-  <tbody>
-    <tr><td>Retificação de naturalidade, quórum 1</td><td>aprovada por uma assinatura e executada</td><td>RF01, RF03, RF04</td></tr>
-    <tr><td>Nome alterado após a 1ª aprovação (quórum 2)</td><td>aprovação antiga barrada (<code>conteudo_divergente</code>); execução negada; executada após duas aprovações da versão nova</td><td>RS01 (entrega do catálogo)</td></tr>
-    <tr><td>Reenvio, outra operação, autoaprovação</td><td><code>replay</code>, <code>envelope_de_outra_operacao</code>, <code>solicitante_nao_pode_aprovar</code></td><td>RS02, RF02</td></tr>
-    <tr><td>UPDATE direto no conteúdo já aprovado</td><td>execução barrada (<code>conteudo_adulterado</code>)</td><td>RF04</td></tr>
-    <tr><td>DELETE no ledger; superusuário edita evento</td><td>negado pelo privilégio e pelo trigger; edição apontada pela verificação</td><td>RS03, RF06</td></tr>
-  </tbody>
-</table>
-<p>A demonstração termina com 22 eventos no ledger e as 6 tentativas bloqueadas registradas, cada uma com seu motivo. A entrega mínima do catálogo (duas aprovações, detecção de alteração entre elas e cadeia verificável após a execução) está atendida.</p>
 
-<h2>13. Dificuldades encontradas e ajustes no escopo</h2>
+<h2>16. Pendências, riscos e planejamento</h2>
 <ul>
-  <li><b>Escrita na API do REF.</b> Não foi confirmado com a tutoria se a escrita no staging é permitida, nem se os dados são garantidamente sintéticos. <i>Ajuste:</i> a API passou a ser só fonte de dados (snapshot), com execução sobre registro local atrás da interface <code>Executor</code>; o <code>ExecutorApiRef</code> fica como extensão, já testado contra API simulada. Isso preserva o RF04 com atomicidade real, que uma escrita remota não ofereceria.</li>
-  <li><b>Acesso à API.</b> A especificação declara a URL base como <code>/app</code>, o token da serventia não tem expiração e o isolamento por tenant pode deixar o tenant vazio. O cliente de leitura está pronto, mas a captura do snapshot real ainda não foi feita; o snapshot de exemplo mantém o formato da API. O token é tratado como segredo de longa duração, só em <code>.env</code>.</li>
-  <li><b>Independência entre aprovadores.</b> A regra de serventias distintas da EP1 colide com a API real, em que a retificação é exclusiva da serventia dona do ato. A alternativa em análise é exigir papéis distintos (oficial e substituto) dentro da serventia titular. Decisão na EP3.</li>
-  <li><b>Estado derivado.</b> Guardar o estado em coluna mutável permitiria divergência entre estado e trilha. Optou-se por reconstruir o estado a partir dos eventos.</li>
-  <li><b>Cronograma.</b> Itens previstos para a EP3 foram antecipados (quórum 2, verificador independente, detecção de replay). Ficaram para a EP3 o snapshot real da API e a implementação do checkpoint, cujo esquema já está definido.</li>
+  <li><b>Snapshot real da API do REF</b> e confirmação do formato da consulta de conflitos (depende do token da serventia e do <code>openapi.json</code>).</li>
+  <li><b>Checkpoints periódicos</b>, para reduzir a janela de truncamento.</li>
+  <li><b>RIA02</b> (manipulação adversarial) e análise completa do <b>RIA03</b>, incluindo gradient boosting como comparação.</li>
+  <li><b>Visualização da cadeia</b> e visões de auditoria (RF07), e atualização do roteiro de demonstração ao vivo.</li>
 </ul>
-
-<h2>14. Riscos do projeto e planejamento</h2>
 <table>
-  <colgroup><col style="width:30%"><col style="width:48%"><col style="width:22%"></colgroup>
+  <colgroup><col style="width:32%"><col style="width:46%"><col style="width:22%"></colgroup>
   <thead><tr><th>Risco</th><th>Mitigação</th><th>Situação</th></tr></thead>
   <tbody>
-    <tr><td>Dependência sequencial</td><td>Núcleo concluído na EP2; IA e visões em incrementos.</td><td>Mitigado</td></tr>
-    <tr><td>Classificador sem ganho sobre o piso</td><td>Piso e rótulo separados; ganho nulo será reportado como resultado.</td><td>Em aberto (EP3)</td></tr>
-    <tr><td>Estouro de escopo</td><td>API só como fonte de dados; ferramentas pesadas como extensões.</td><td>Controlado</td></tr>
-    <tr><td>Erro de implementação criptográfica</td><td>Bibliotecas consolidadas; testes de assinatura forjada e de superusuário.</td><td>Controlado</td></tr>
-    <tr><td>Indisponibilidade ou mudança da API</td><td>Cliente isolado em adaptador; snapshot versionado.</td><td>Parcialmente materializado: acesso não validado</td></tr>
-    <tr><td>Resultados otimistas por dados sintéticos</td><td>Ruído no rótulo, holdout separado, limite declarado.</td><td>Em aberto</td></tr>
-    <tr><td>Regra de independência indefinida (novo)</td><td>Decidir no início da EP3, antes do quórum 3.</td><td>Em aberto</td></tr>
+    <tr><td>Classificador sem ganho sobre o piso</td><td>Piso e rótulo separados; ganho medido.</td><td>Ganho preliminar observado</td></tr>
+    <tr><td>Resultados otimistas por dados sintéticos</td><td>Ruído, holdout, ressalva explícita.</td><td>Em aberto</td></tr>
+    <tr><td>Indisponibilidade ou mudança da API</td><td>Adaptador isolado; snapshot versionado.</td><td>Captura real pendente</td></tr>
+    <tr><td>Estouro de escopo</td><td>Prioridades P1 a P4; ferramentas pesadas como extensões.</td><td>Controlado</td></tr>
   </tbody>
 </table>
-<p>As datas seguem a cadência da disciplina; o workshop, em 01/12, é data confirmada.</p>
 <table>
   <colgroup><col style="width:15%"><col style="width:22%"><col style="width:63%"></colgroup>
   <thead><tr><th>Período</th><th>Etapa</th><th>Atividades principais</th></tr></thead>
   <tbody>
-    <tr><td>12/10 a 01/11</td><td>EP3: Desenvolvimento e Validação</td><td>Regra de independência e quórum 3; correção dos achados (a) a (c); árvore de Merkle, checkpoints exportados e provas de inclusão (RS03 completo); snapshot real da API; gerador de solicitações com seed; classificador calibrado integrado como máximo entre piso e sugestão; primeiras métricas de sobrecarga e de verificação.</td></tr>
-    <tr><td>02/11 a 15/11</td><td>EP4: Consolidação e Avaliação</td><td>Manipulação adversarial de atributos declarados (RIA02); ganho sobre o piso (RIA03); visualização da cadeia (Graphviz); análise das métricas; comparação entre planejado e realizado.</td></tr>
+    <tr><td>02/11 a 15/11</td><td>EP4: Consolidação e Avaliação</td><td>RIA02 e RIA03; checkpoints periódicos; snapshot real; visualização da cadeia; testes de falha; comparação entre planejado e realizado.</td></tr>
     <tr><td>17/11</td><td>Apresentação de Consolidação</td><td>Demonstração da versão consolidada e principais resultados.</td></tr>
-    <tr><td>18/11 a 30/11</td><td>Ajustes finais</td><td>Correções a partir do feedback, finalização do relatório e da demonstração.</td></tr>
-    <tr><td>01/12</td><td>Workshop</td><td>Apresentação presencial ponta a ponta no auditório da FAPEU.</td></tr>
+    <tr><td>18/11 a 30/11</td><td>Ajustes finais</td><td>Correções a partir do feedback, relatório final e demonstração.</td></tr>
+    <tr><td>01/12</td><td>Workshop</td><td>Apresentação presencial no auditório da FAPEU (data confirmada).</td></tr>
   </tbody>
 </table>
 
