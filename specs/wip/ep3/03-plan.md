@@ -103,15 +103,15 @@ Cada seção `###` é um commit (Conventional Commits, branch `ep3`). Ao fim de 
 
 ### S7. Classificador calibrado e integração
 
-- [ ] TASK-21 — Tabela `conflitos`, mapa `conflitos` no snapshot de exemplo e carga (snapshot e API)
+- [x] TASK-21 — Tabela `conflitos`, mapa `conflitos` no snapshot de exemplo e carga (snapshot e API)
   - Spec ref: D7
   - Done quando: carga popula `conflitos`; teste de carga passando
 
-- [ ] TASK-22 — `ia/treinar.py`: regressão logística calibrada (método escolhido na validação), métricas no holdout (F1, Brier, ECE de 10 faixas, matriz de confusão), diagrama de confiabilidade em SVG, `modelo.joblib` e `metadados.json` com sha256
+- [x] TASK-22 — `ia/treinar.py`: regressão logística calibrada (método escolhido na validação), métricas no holdout (F1, Brier, ECE de 10 faixas, matriz de confusão), diagrama de confiabilidade em SVG, `modelo.joblib` e `metadados.json` com sha256
   - Spec ref: AC-25
   - Done quando: `evidencias/ia_avaliacao.{json,md}` e o SVG gerados com seed registrada; teste treina com N pequeno e confere o formato do relatório
 
-- [ ] TASK-23 — `ia/modelo.py` (carregamento com sha256, sugestão, explicação) e integração em `criar_operacao` (sinais por SQL, hora em UTC−3, `nivel_final = max`, vagas pelo nível final, evento com `ia`)
+- [x] TASK-23 — `ia/modelo.py` (carregamento com sha256, sugestão, explicação) e integração em `criar_operacao` (sinais por SQL, hora em UTC−3, `nivel_final = max`, vagas pelo nível final, evento com `ia`)
   - Spec ref: AC-26, AC-27
   - Done quando: testes cobrem IA elevando OP-01 para nível 3 (exige corregedor), 0 casos com nível final abaixo do piso, modelo ausente ou com hash errado (só piso e `aplicada: false`) e igualdade do vetor do gerador e do serviço para o mesmo caso
 

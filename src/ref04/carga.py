@@ -9,11 +9,17 @@ from .fontes import FonteApiRef, FonteSnapshot
 
 
 def carregar(conn, fonte) -> int:
+    """Carrega os atos e a quantidade de conflitos de cada pessoa que participa deles."""
     n = 0
     with conn.transaction():
         for m in fonte.matriculas():
+            ato = fonte.ato(m)
             conn.execute("INSERT INTO registros (matricula, ato) VALUES (%s,%s) ON CONFLICT (matricula) DO NOTHING",
-                         (m, Jsonb(fonte.ato(m))))
+                         (m, Jsonb(ato)))
+            for p in ato.get("participantes", []):
+                conn.execute("INSERT INTO conflitos (id_pessoa, quantidade) VALUES (%s,%s) ON CONFLICT (id_pessoa)"
+                             " DO UPDATE SET quantidade = EXCLUDED.quantidade",
+                             (p["id_pessoa"], fonte.conflitos_de(p["id_pessoa"])))
             n += 1
     return n
 

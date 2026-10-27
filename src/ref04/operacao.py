@@ -7,7 +7,7 @@ from transitions import Machine
 ESTADOS = ["criada", "em_aprovacao", "aprovada", "executada", "recusada", "expirada"]
 
 # Campos da piso-v2 em operacao_criada. Eventos piso-v1 não os têm e seguem as regras antigas.
-CAMPOS_V2 = ("codigo_operacao", "nivel_piso", "nivel_final", "vagas", "serventia_titular")
+CAMPOS_V2 = ("codigo_operacao", "nivel_piso", "nivel_final", "vagas", "serventia_titular", "ia")
 NAO_TERMINAIS = ["criada", "em_aprovacao", "aprovada"]
 
 TRANSICOES = [

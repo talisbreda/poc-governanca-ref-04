@@ -9,6 +9,7 @@ import httpx
 class FonteAtos(Protocol):
     def matriculas(self) -> list[str]: ...
     def ato(self, matricula: str) -> dict: ...
+    def conflitos_de(self, id_pessoa: str) -> int: ...
 
 
 class FonteSnapshot:
@@ -16,12 +17,16 @@ class FonteSnapshot:
         dados = json.loads(Path(caminho).read_text(encoding="utf-8"))
         self.meta = dados.get("meta", {})
         self._atos = {a["matricula"]: a for a in dados["atos"]}
+        self._conflitos = dados.get("conflitos", {})
 
     def matriculas(self):
         return list(self._atos)
 
     def ato(self, matricula):
         return self._atos[matricula]
+
+    def conflitos_de(self, id_pessoa):
+        return int(self._conflitos.get(id_pessoa, 0))
 
 
 class FonteApiRef:
@@ -45,3 +50,9 @@ class FonteApiRef:
         r = self.c.get(f"/pessoas/{id_pessoa}/conflitos")
         r.raise_for_status()
         return r.json()
+
+    def conflitos_de(self, id_pessoa):
+        """Quantidade de conflitos da pessoa. Formato da resposta não confirmado (sem o openapi.json no
+        repositório): aceita uma lista ou um objeto com a lista em `conflitos`."""
+        resposta = self.conflitos(id_pessoa)
+        return len(resposta if isinstance(resposta, list) else resposta.get("conflitos", []))

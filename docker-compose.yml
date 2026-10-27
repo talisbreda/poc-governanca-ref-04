@@ -25,6 +25,7 @@ services:
     volumes:
       - ./chaves:/app/chaves
       - ./checkpoints:/app/checkpoints
+      - ./modelos:/app/modelos
     command: >
       sh -c "python -m ref04.migracao &&
              python -m ref04.carga --snapshot $${REF04_SNAPSHOT:-dados/snapshot_exemplo.json} &&

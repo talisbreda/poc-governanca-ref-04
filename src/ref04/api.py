@@ -7,6 +7,7 @@ from fastapi.responses import JSONResponse
 
 from . import checkpoints, cripto, db
 from .executores import ExecutorLocal
+from .ia.modelo import ModeloRisco
 from .modelos import CadastroEntrada, DecisaoEntrada, SolicitacaoEntrada
 from .servico import Bloqueio, NaoEncontrado, Proibido, Servico
 from .verificador import verificar_cadeia
@@ -115,6 +116,7 @@ def criar_app_env() -> FastAPI:
     chave = cripto.carregar_ou_criar(os.environ.get("REF04_CHAVE_SERVICO", "chaves/servico.key"))
     chave_hmac = cripto.carregar_ou_criar_segredo(os.environ.get("REF04_CHAVE_HMAC", "chaves/hmac.key"))
     repositorio = checkpoints.Repositorio(os.environ.get("REF04_DIR_CHECKPOINTS", "checkpoints"))
+    modelo = ModeloRisco.carregar(os.environ.get("REF04_MODELO", "modelos"))
     servico = Servico(conn, chave, ExecutorLocal(), chave_hmac=chave_hmac, repositorio_checkpoints=repositorio,
-                      audiencia=os.environ.get("REF04_AUDIENCIA", "ref04-gateway"))
+                      modelo_risco=modelo, audiencia=os.environ.get("REF04_AUDIENCIA", "ref04-gateway"))
     return criar_app(servico, os.environ["REF04_JWT_SECRET"])

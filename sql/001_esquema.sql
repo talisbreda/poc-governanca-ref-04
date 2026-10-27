@@ -17,6 +17,12 @@ CREATE TABLE IF NOT EXISTS registros (
     versao    INTEGER NOT NULL DEFAULT 1
 );
 
+-- Conflitos registrados por pessoa (sinal de contexto do classificador de risco).
+CREATE TABLE IF NOT EXISTS conflitos (
+    id_pessoa  TEXT PRIMARY KEY,
+    quantidade INTEGER NOT NULL
+);
+
 -- Conteúdo das solicitações (contém dados pessoais; fica fora do ledger).
 CREATE TABLE IF NOT EXISTS solicitacoes (
     id_operacao   UUID PRIMARY KEY,
@@ -57,4 +63,4 @@ CREATE TRIGGER eventos_sem_truncate BEFORE TRUNCATE ON eventos
 GRANT USAGE ON SCHEMA public TO ref04_app;
 REVOKE ALL ON eventos FROM ref04_app;
 GRANT SELECT, INSERT ON eventos TO ref04_app;
-GRANT SELECT, INSERT, UPDATE ON aprovadores, registros, solicitacoes TO ref04_app;
+GRANT SELECT, INSERT, UPDATE ON aprovadores, registros, solicitacoes, conflitos TO ref04_app;

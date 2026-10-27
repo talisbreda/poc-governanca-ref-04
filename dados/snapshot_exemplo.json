@@ -1,7 +1,8 @@
 {
   "meta": {
     "fonte": "fixture",
-    "observacao": "Atos fictícios no formato AtoNoDetalhe da API do REF, para testes sem acesso à rede. Para usar dados da API, gere dados/snapshot_ref.json com scripts/snapshot_ref.py."
+    "observacao": "Atos fictícios no formato AtoNoDetalhe da API do REF, para testes sem acesso à rede. Para usar dados da API, gere dados/snapshot_ref.json com scripts/snapshot_ref.py.",
+    "observacao_conflitos": "Mapa id_pessoa -> quantidade de conflitos, fictício, no lugar de GET /pessoas/{id}/conflitos."
   },
   "atos": [
     {
@@ -15,12 +16,31 @@
       "hash_integridade": "ficticio-0001",
       "aprovacao": null,
       "participantes": [
-        {"id_participacao": "a1000000-0000-4000-8000-000000000001", "id_pessoa": "b1000000-0000-4000-8000-000000000001",
-         "papel": "registrando", "dados_declarados": {"nome": "Helena Ficticia Sorensen", "sexo": "F", "naturalidade": "Biguacu/SC"}},
-        {"id_participacao": "a1000000-0000-4000-8000-000000000002", "id_pessoa": "b1000000-0000-4000-8000-000000000002",
-         "papel": "genitor", "dados_declarados": {"nome": "Marta Ficticia Sorensen"}}
+        {
+          "id_participacao": "a1000000-0000-4000-8000-000000000001",
+          "id_pessoa": "b1000000-0000-4000-8000-000000000001",
+          "papel": "registrando",
+          "dados_declarados": {
+            "nome": "Helena Ficticia Sorensen",
+            "sexo": "F",
+            "naturalidade": "Biguacu/SC"
+          }
+        },
+        {
+          "id_participacao": "a1000000-0000-4000-8000-000000000002",
+          "id_pessoa": "b1000000-0000-4000-8000-000000000002",
+          "papel": "genitor",
+          "dados_declarados": {
+            "nome": "Marta Ficticia Sorensen"
+          }
+        }
       ],
-      "dados_nascimento": {"hora_nascimento": "08:40:00", "tipo_parto": "vaginal", "peso_gramas": 3250, "numero_dnv": "00000000001"},
+      "dados_nascimento": {
+        "hora_nascimento": "08:40:00",
+        "tipo_parto": "vaginal",
+        "peso_gramas": 3250,
+        "numero_dnv": "00000000001"
+      },
       "lancamentos": []
     },
     {
@@ -34,10 +54,23 @@
       "hash_integridade": "ficticio-0002",
       "aprovacao": null,
       "participantes": [
-        {"id_participacao": "a2000000-0000-4000-8000-000000000001", "id_pessoa": "b2000000-0000-4000-8000-000000000001",
-         "papel": "registrando", "dados_declarados": {"nome": "Otavio Ficticio Lemke", "sexo": "M", "naturalidade": "Sao Jose/SC"}}
+        {
+          "id_participacao": "a2000000-0000-4000-8000-000000000001",
+          "id_pessoa": "b2000000-0000-4000-8000-000000000001",
+          "papel": "registrando",
+          "dados_declarados": {
+            "nome": "Otavio Ficticio Lemke",
+            "sexo": "M",
+            "naturalidade": "Sao Jose/SC"
+          }
+        }
       ],
-      "dados_nascimento": {"hora_nascimento": "21:15:00", "tipo_parto": "cesareo", "peso_gramas": 3480, "numero_dnv": "00000000002"},
+      "dados_nascimento": {
+        "hora_nascimento": "21:15:00",
+        "tipo_parto": "cesareo",
+        "peso_gramas": 3480,
+        "numero_dnv": "00000000002"
+      },
       "lancamentos": []
     },
     {
@@ -51,13 +84,36 @@
       "hash_integridade": "ficticio-0003",
       "aprovacao": null,
       "participantes": [
-        {"id_participacao": "a3000000-0000-4000-8000-000000000001", "id_pessoa": "b3000000-0000-4000-8000-000000000001",
-         "papel": "nubente", "dados_declarados": {"nome": "Rita Ficticia Amaral", "nome_apos_casamento": "Rita Ficticia Amaral Kuhn"}},
-        {"id_participacao": "a3000000-0000-4000-8000-000000000002", "id_pessoa": "b3000000-0000-4000-8000-000000000002",
-         "papel": "nubente", "dados_declarados": {"nome": "Paulo Ficticio Kuhn", "nome_apos_casamento": "Paulo Ficticio Kuhn"}}
+        {
+          "id_participacao": "a3000000-0000-4000-8000-000000000001",
+          "id_pessoa": "b3000000-0000-4000-8000-000000000001",
+          "papel": "nubente",
+          "dados_declarados": {
+            "nome": "Rita Ficticia Amaral",
+            "nome_apos_casamento": "Rita Ficticia Amaral Kuhn"
+          }
+        },
+        {
+          "id_participacao": "a3000000-0000-4000-8000-000000000002",
+          "id_pessoa": "b3000000-0000-4000-8000-000000000002",
+          "papel": "nubente",
+          "dados_declarados": {
+            "nome": "Paulo Ficticio Kuhn",
+            "nome_apos_casamento": "Paulo Ficticio Kuhn"
+          }
+        }
       ],
-      "dados_casamento": {"regime_bens": "comunhao_parcial"},
+      "dados_casamento": {
+        "regime_bens": "comunhao_parcial"
+      },
       "lancamentos": []
     }
-  ]
+  ],
+  "conflitos": {
+    "b1000000-0000-4000-8000-000000000001": 0,
+    "b1000000-0000-4000-8000-000000000002": 2,
+    "b2000000-0000-4000-8000-000000000001": 1,
+    "b3000000-0000-4000-8000-000000000001": 0,
+    "b3000000-0000-4000-8000-000000000002": 3
+  }
 }

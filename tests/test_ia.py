@@ -1,10 +1,16 @@
-"""Gerador de solicitações e vetor de atributos (AC-22 a AC-24, AC-28)."""
+"""Gerador, vetor de atributos e treino do classificador (AC-22 a AC-25, AC-28)."""
+import hashlib
+import json
+import logging
+
+import numpy as np
 import pytest
 
 from ref04.fontes import FonteSnapshot
-from ref04.ia import atributos, gerador
+from ref04.ia import atributos, gerador, treinar
+from ref04.ia.modelo import ModeloRisco
 
-from conftest import RAIZ
+from conftest import NASC_1, RAIZ
 
 
 @pytest.fixture(scope="module")
@@ -66,3 +72,134 @@ def test_nao_deve_conter_atributos_declarados_quando_o_vetor_e_montado(conjunto)
 @pytest.mark.parametrize("hora, fora", [(7, True), (8, False), (17, False), (18, True), (23, True)])
 def test_deve_marcar_fora_do_expediente_quando_a_hora_esta_fora_das_8_as_18(hora, fora):
     assert atributos.fora_do_expediente(hora) is fora
+
+
+def test_deve_ser_zero_quando_a_previsao_e_perfeita_e_dois_tercos_quando_e_uniforme():
+    y = np.array([1, 2, 3])
+
+    perfeito = treinar.brier_multiclasse(y, np.eye(3))
+    uniforme = treinar.brier_multiclasse(y, np.full((3, 3), 1 / 3))
+
+    assert perfeito == 0 and uniforme == pytest.approx(2 / 3)
+
+
+def test_deve_ter_ece_zero_quando_a_confianca_coincide_com_a_acuracia():
+    y = np.array([1, 1, 2, 1])
+    P = np.array([[0.75, 0.25, 0.0]] * 4)   # confiança 0,75 na classe 1, que acerta 3 de 4
+
+    ece, faixas = treinar.ece_top_label(y, P)
+
+    assert ece == pytest.approx(0) and faixas[0]["acuracia"] == 0.75
+
+
+def test_deve_gerar_modelo_metadados_e_relatorio_quando_o_treino_roda(atos, tmp_path):
+    dados = tmp_path / "solicitacoes.jsonl"
+    gerador.gravar(gerador.gerar(3, 600, atos), dados)
+
+    r = treinar.executar(dados, tmp_path / "modelos", tmp_path / "evidencias")
+
+    meta = json.loads((tmp_path / "modelos" / "metadados.json").read_text(encoding="utf-8"))
+    assert meta["sha256"] == hashlib.sha256((tmp_path / "modelos" / "modelo.joblib").read_bytes()).hexdigest()
+    assert meta["atributos"] == atributos.NOMES and len(meta["explicacao"]["coeficientes"]) == 3
+    assert set(r["f1_por_classe"]) == {"1", "2", "3"} and 0 <= r["ece"] <= 1 and 0 <= r["brier"] <= 2
+    assert r["violacoes_do_piso"] == 0 and r["seed_dados"] == "3"
+    assert "F1 macro" in (tmp_path / "evidencias" / "ia_avaliacao.md").read_text(encoding="utf-8")
+    assert (tmp_path / "evidencias" / "ia_confiabilidade.svg").read_text(encoding="utf-8").startswith("<svg")
+
+
+class _Fixo:
+    """Modelo de teste que sempre sugere o mesmo nível, para testar a integração sem depender do treino."""
+
+    def __init__(self, nivel):
+        self.classes_, self.nivel = np.array([1, 2, 3]), nivel
+
+    def predict_proba(self, X):
+        P = np.full((len(X), 3), 0.05)
+        P[:, self.nivel - 1] = 0.9
+        return P
+
+
+def _modelo_fixo(nivel):
+    return ModeloRisco(_Fixo(nivel), {"sha256": "f" * 64, "atributos": atributos.NOMES, "explicacao": None})
+
+
+GENITOR = [{"campo": "genitor[b1000000-0000-4000-8000-000000000002].nome", "valor_novo": "Marta Lima"}]
+NOME = [{"campo": "registrado.nome", "valor_novo": "Helena Silva"}]
+
+
+def _ia_do_evento(amb, id_op):
+    return amb.http.get(f"/operacoes/{id_op}/auditoria").json()["eventos"][0]["payload"]["ia"]
+
+
+def test_deve_exigir_corregedor_quando_a_ia_eleva_uma_op_01_para_nivel_3(amb):
+    amb.servico.modelo_risco = _modelo_fixo(3)
+
+    op = amb.criar()
+
+    assert (op["codigo_operacao"], op["nivel_piso"], op["nivel_final"]) == ("OP-01", 1, 3)
+    assert op["vagas_pendentes"] == ["oficial", "substituto", "corregedor"]
+    assert any(r.startswith("IA ") for r in op["justificativa_quorum"])
+    ia = _ia_do_evento(amb, op["id_operacao"])
+    assert ia["aplicada"] and ia["sugestao"] == 3 and ia["probabilidades"]["3"] == "0.9000"
+    assert amb.verificacao()["integro"]   # sugestão sem ponto flutuante não quebra o hash canônico
+
+
+@pytest.mark.parametrize("alteracoes, piso", [(None, 1), (NOME, 2), (GENITOR, 3)])
+def test_nunca_deve_ficar_abaixo_do_piso_quando_a_ia_sugere_nivel_menor(amb, alteracoes, piso):
+    amb.servico.modelo_risco = _modelo_fixo(1)
+
+    op = amb.criar(**({"alteracoes": alteracoes} if alteracoes else {}))
+
+    assert op["nivel_piso"] == piso and op["nivel_final"] == piso
+
+
+def test_deve_aplicar_so_o_piso_quando_nao_ha_modelo(amb):
+    op = amb.criar(alteracoes=NOME)
+
+    assert op["nivel_final"] == op["nivel_piso"] == 2
+    assert _ia_do_evento(amb, op["id_operacao"]) == {"aplicada": False}
+
+
+def test_deve_recusar_o_modelo_quando_o_arquivo_falta_ou_o_hash_nao_confere(atos, tmp_path, caplog):
+    dados = tmp_path / "s.jsonl"
+    gerador.gravar(gerador.gerar(5, 600, atos), dados)
+    treinar.executar(dados, tmp_path / "modelos", tmp_path / "evid")
+    with open(tmp_path / "modelos" / "modelo.joblib", "ab") as f:
+        f.write(b"adulterado")
+
+    with caplog.at_level(logging.WARNING):
+        adulterado = ModeloRisco.carregar(tmp_path / "modelos")
+        ausente = ModeloRisco.carregar(tmp_path / "nao-existe")
+
+    assert adulterado is None and ausente is None
+    assert "não confere" in caplog.text and "ausente" in caplog.text
+
+
+def test_deve_montar_o_mesmo_vetor_do_gerador_quando_o_servico_calcula_os_sinais(amb):
+    anterior = amb.criar()["id_operacao"]
+    amb.decidir(anterior, "ana", decisao="recusa")
+    amb.criar(matricula="11111101552026100001200000000022")
+    conteudo = {"tipo_operacao": "retificacao", "alteracoes": NOME}
+    alvo = amb.servico.executor.estado_alvo(amb.conn, NASC_1)
+
+    sinais = amb.servico.sinais(conteudo, {"id": "carla", "papel": "escrevente"}, alvo, 2)
+
+    como_no_gerador = {"tipo_operacao": "retificacao", "campos": ["registrado.nome"], "nivel_piso": 2,
+                       "papel_solicitante": "escrevente", "hora": 9, "volume_24h": 2, "rejeicoes_30d": 1,
+                       "conflitos": 2}
+    assert atributos.vetor(sinais) == atributos.vetor(como_no_gerador)
+
+
+def test_deve_gravar_versao_e_explicacao_quando_o_modelo_treinado_esta_em_uso(amb, atos, tmp_path):
+    dados = tmp_path / "s.jsonl"
+    gerador.gravar(gerador.gerar(9, 1500, atos), dados)
+    treinar.executar(dados, tmp_path / "modelos", tmp_path / "evid")
+    amb.servico.modelo_risco = ModeloRisco.carregar(tmp_path / "modelos")
+
+    op = amb.criar(alteracoes=NOME)
+
+    ia = _ia_do_evento(amb, op["id_operacao"])
+    meta = json.loads((tmp_path / "modelos" / "metadados.json").read_text(encoding="utf-8"))
+    assert ia["versao_modelo"] == meta["sha256"][:16] and len(ia["explicacao"]) == 3
+    assert set(ia["sinais"]) == {"hora", "volume_24h", "rejeicoes_30d", "conflitos"}
+    assert op["nivel_final"] >= op["nivel_piso"] and amb.verificacao()["integro"]

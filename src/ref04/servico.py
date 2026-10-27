@@ -4,7 +4,7 @@ import hashlib
 import hmac
 import logging
 import uuid
-from datetime import timedelta
+from datetime import timedelta, timezone
 
 from psycopg.types.json import Jsonb
 
@@ -19,6 +19,7 @@ from .tempo import agora_utc, de_iso, iso
 VALIDADE_MAXIMA_ENVELOPE = timedelta(hours=24)
 TOLERANCIA_RELOGIO = timedelta(minutes=2)
 PRAZO_OPERACAO = timedelta(days=7)
+FUSO_LOCAL = timezone(timedelta(hours=-3))   # Brasília; sem horário de verão desde 2019
 
 log = logging.getLogger(__name__)
 
@@ -48,9 +49,10 @@ def ref_alvo(matricula: str, chave_hmac: bytes) -> str:
 
 class Servico:
     def __init__(self, conn, chave_servico, executor, *, chave_hmac: bytes,
-                 repositorio_checkpoints: checkpoints.Repositorio | None = None, audiencia="ref04-gateway",
-                 relogio=agora_utc):
+                 repositorio_checkpoints: checkpoints.Repositorio | None = None, modelo_risco=None,
+                 audiencia="ref04-gateway", relogio=agora_utc):
         self.conn = conn
+        self.modelo_risco = modelo_risco
         self.repositorio_checkpoints = repositorio_checkpoints
         self.chave_servico = chave_servico
         self.chave_hmac = chave_hmac
@@ -227,9 +229,14 @@ class Servico:
         if solicitante.get("serventia") != alvo.get("id_serventia"):
             raise Bloqueio("solicitante_fora_da_serventia", "só a serventia dona do ato solicita operações sobre ele")
         pol = politica.classificar(conteudo)
-        nivel_final = pol["nivel_piso"]
+        ia = self._sugestao_ia(conteudo, solicitante, alvo, pol["nivel_piso"])
+        nivel_final = max(pol["nivel_piso"], ia["sugestao"]) if ia["aplicada"] else pol["nivel_piso"]
+        if nivel_final > pol["nivel_piso"]:
+            fatores = ", ".join(c["atributo"] for c in ia["explicacao"]) or "contexto"
+            pol["regras_acionadas"].append(f"IA {ia['versao_modelo']}: risco eleva para nível {nivel_final} "
+                                           f"(principais fatores: {fatores})")
         vagas = politica.vagas_do_nivel(nivel_final)
-        pol.update(nivel_final=nivel_final, vagas=vagas, quorum_exigido=len(vagas),
+        pol.update(nivel_final=nivel_final, vagas=vagas, quorum_exigido=len(vagas), ia=ia,
                    papeis_permitidos=sorted({p for v in vagas for p in v["papeis"]}),
                    serventia_titular=alvo.get("id_serventia"))
         agora = self.relogio()
@@ -241,6 +248,34 @@ class Servico:
                 "campos": [a.campo for a in e.alteracoes], "solicitante_id": solicitante["id"],
                 "solicitante_papel": solicitante["papel"], "prazo": iso(agora + PRAZO_OPERACAO), **pol})
         return self.visao_operacional(id_op)
+
+    def sinais(self, conteudo: dict, solicitante: dict, alvo: dict, nivel_piso: int) -> dict:
+        """Entrada do classificador, no mesmo formato das solicitações do gerador (ia/atributos.py).
+        Só atributos verificados e sinais calculados pelo sistema; nada declarado pelo solicitante."""
+        agora = self.relogio()
+        volume = self.conn.execute(
+            "SELECT count(*) AS n FROM eventos WHERE tipo = 'operacao_criada' AND payload ->> 'solicitante_id' = %s"
+            " AND registrado_em >= %s", (solicitante["id"], iso(agora - timedelta(hours=24)))).fetchone()["n"]
+        rejeicoes = self.conn.execute(
+            "SELECT count(*) AS n FROM eventos r JOIN eventos c ON c.id_operacao = r.id_operacao"
+            " AND c.tipo = 'operacao_criada' WHERE r.tipo = 'recusa_registrada'"
+            " AND c.payload ->> 'solicitante_id' = %s AND r.registrado_em >= %s",
+            (solicitante["id"], iso(agora - timedelta(days=30)))).fetchone()["n"]
+        pessoas = [p["id_pessoa"] for p in alvo.get("participantes", [])]
+        conflitos = self.conn.execute("SELECT coalesce(max(quantidade), 0) AS n FROM conflitos WHERE id_pessoa = ANY(%s)",
+                                      (pessoas,)).fetchone()["n"]
+        return {"tipo_operacao": conteudo["tipo_operacao"], "campos": [a["campo"] for a in conteudo["alteracoes"]],
+                "nivel_piso": nivel_piso, "papel_solicitante": solicitante["papel"],
+                "hora": agora.astimezone(FUSO_LOCAL).hour, "volume_24h": volume, "rejeicoes_30d": rejeicoes,
+                "conflitos": conflitos}
+
+    def _sugestao_ia(self, conteudo: dict, solicitante: dict, alvo: dict, nivel_piso: int) -> dict:
+        if self.modelo_risco is None:
+            return {"aplicada": False}
+        s = self.sinais(conteudo, solicitante, alvo, nivel_piso)
+        sugestao = self.modelo_risco.sugerir(s)
+        sugestao["sinais"] = {k: s[k] for k in ("hora", "volume_24h", "rejeicoes_30d", "conflitos")}
+        return sugestao
 
     def alterar_conteudo(self, id_op, e: SolicitacaoEntrada, solicitante: dict) -> dict:
         try:
@@ -414,7 +449,7 @@ class Servico:
                 "conteudo": conteudo, "hash_solicitacao": op.hash_atual, "alvo": alvo,
                 "hash_alvo": op.hash_alvo, "versao_politica": op.versao_politica, "audiencia": self.audiencia,
                 "codigo_operacao": op.codigo_operacao, "nivel_piso": op.nivel_piso, "nivel_final": op.nivel_final,
-                "vagas": op.vagas,
+                "vagas": op.vagas, "ia": op.ia,
                 "quorum_exigido": op.quorum_exigido, "aprovacoes": sorted(op.aprovacoes),
                 "faltam": max(0, op.quorum_exigido - len(op.aprovacoes)) if op.state in NAO_TERMINAIS else 0,
                 "vagas_pendentes": op.vagas_pendentes(),
