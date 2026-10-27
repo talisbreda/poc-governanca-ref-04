@@ -5,7 +5,7 @@ import jwt
 from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.responses import JSONResponse
 
-from . import cripto, db
+from . import checkpoints, cripto, db
 from .executores import ExecutorLocal
 from .modelos import CadastroEntrada, DecisaoEntrada, SolicitacaoEntrada
 from .servico import Bloqueio, NaoEncontrado, Proibido, Servico
@@ -84,11 +84,26 @@ def criar_app(servico: Servico, segredo_jwt: str) -> FastAPI:
     # Públicas: o ledger guarda só hashes e metadados, sem dados pessoais (verificação independente).
     @app.get("/ledger/exportacao")
     def exportacao():
-        return {"chave_publica_servico": servico.chave_publica_servico, "eventos": servico.exportar_ledger()}
+        return {"chave_publica_servico": servico.chave_publica_servico, "eventos": servico.exportar_ledger(),
+                "checkpoints": servico.listar_checkpoints()}
+
+    @app.get("/ledger/checkpoints")
+    def listar_checkpoints():
+        return servico.listar_checkpoints()
+
+    @app.post("/ledger/checkpoints", status_code=201)
+    def emitir_checkpoint(u: dict = Depends(usuario)):
+        if u["papel"] not in ("oficial", "corregedor"):
+            raise HTTPException(403, "somente oficial ou corregedor emite checkpoint")
+        return servico.emitir_checkpoint()
+
+    @app.get("/ledger/provas/{seq}")
+    def prova_inclusao(seq: int, tamanho: int | None = None):
+        return servico.prova_inclusao(seq, tamanho)
 
     @app.get("/ledger/verificacao")
     def verificacao():
-        rel = verificar_cadeia(servico.exportar_ledger(), servico.chave_publica_servico)
+        rel = verificar_cadeia(servico.exportar_ledger(), servico.chave_publica_servico, servico.listar_checkpoints())
         return {"integro": rel.integro, "eventos": rel.eventos, "problemas": rel.problemas}
 
     return app
@@ -99,6 +114,7 @@ def criar_app_env() -> FastAPI:
     conn = db.conectar(os.environ["REF04_DSN"])
     chave = cripto.carregar_ou_criar(os.environ.get("REF04_CHAVE_SERVICO", "chaves/servico.key"))
     chave_hmac = cripto.carregar_ou_criar_segredo(os.environ.get("REF04_CHAVE_HMAC", "chaves/hmac.key"))
-    servico = Servico(conn, chave, ExecutorLocal(), chave_hmac=chave_hmac,
+    repositorio = checkpoints.Repositorio(os.environ.get("REF04_DIR_CHECKPOINTS", "checkpoints"))
+    servico = Servico(conn, chave, ExecutorLocal(), chave_hmac=chave_hmac, repositorio_checkpoints=repositorio,
                       audiencia=os.environ.get("REF04_AUDIENCIA", "ref04-gateway"))
     return criar_app(servico, os.environ["REF04_JWT_SECRET"])

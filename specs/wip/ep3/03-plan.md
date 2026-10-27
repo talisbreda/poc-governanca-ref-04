@@ -83,15 +83,15 @@ Cada seção `###` é um commit (Conventional Commits, branch `ep3`). Ao fim de 
 
 ### S5. Árvore de Merkle, checkpoints e provas de inclusão
 
-- [ ] TASK-17 — `merkle.py` (folha, nó, raiz, prova, verificação no estilo RFC 6962/9162)
+- [x] TASK-17 — `merkle.py` (folha, nó, raiz, prova, verificação no estilo RFC 6962/9162)
   - Spec ref: AC-19, D6
   - Done quando: para todo n até 33 e todo m menor que n, a prova verifica; alterar folha, caminho, índice ou raiz faz a verificação falhar; raiz da árvore vazia conferida
 
-- [ ] TASK-18 — `checkpoints.py` (emissão assinada, append em arquivo, leitura); emissão depois de execução, recusa e expiração; `POST/GET /ledger/checkpoints`; `GET /ledger/provas/{seq}`; checkpoints na exportação; volume no Compose
+- [x] TASK-18 — `checkpoints.py` (emissão assinada, append em arquivo, leitura); emissão depois de execução, recusa e expiração; `POST/GET /ledger/checkpoints`; `GET /ledger/provas/{seq}`; checkpoints na exportação; volume no Compose
   - Spec ref: AC-18
   - Done quando: teste confere checkpoint gravado em arquivo ao fim de cada tipo de término e sob demanda; falha de escrita gera log e não desfaz a operação
 
-- [ ] TASK-19 — Verificador com `--checkpoints` (assinatura, truncamento, raiz divergente) e `--prova`
+- [x] TASK-19 — Verificador com `--checkpoints` (assinatura, truncamento, raiz divergente) e `--prova`
   - Spec ref: AC-19, AC-20, AC-21
   - Done quando: `tests/test_merkle.py` detecta edição, remoção, reordenação e truncamento (100%), checkpoint com assinatura inválida e raiz divergente, e valida prova de inclusão de todo evento
 

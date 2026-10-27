@@ -1,16 +1,19 @@
 """Verificador independente do ledger.
 
-Não depende do serviço: recebe os eventos exportados (JSON Lines) e a chave pública
-do serviço. Detecta edição, remoção, reordenação e reassinatura indevida de eventos,
-e confere a assinatura de cada aprovador com a chave registrada no próprio ledger.
-Limite conhecido nesta versão: remoção dos últimos eventos (truncamento) só será
-detectada com os checkpoints assinados da raiz de Merkle (EP3).
+Não depende do serviço: recebe os eventos exportados (JSON Lines), a chave pública do serviço
+e, opcionalmente, os checkpoints assinados guardados fora do banco. Detecta edição, remoção,
+reordenação e reassinatura indevida de eventos, confere a assinatura de cada aprovador com a
+chave registrada no próprio ledger e, com os checkpoints, detecta truncamento (remoção dos
+últimos eventos) e valida provas de inclusão. Eventos posteriores ao último checkpoint ficam
+fora dessa garantia (janela declarada).
 """
 import argparse
 import json
 import sys
 from dataclasses import dataclass, field
 
+from . import checkpoints as cps
+from . import merkle
 from .canonico import canonico, hash_canonico
 from .cripto import verificar
 from .ledger import GENESE, corpo_do_evento
@@ -26,8 +29,9 @@ class Relatorio:
         return not self.problemas
 
 
-def verificar_cadeia(eventos: list[dict], chave_servico_b64: str) -> Relatorio:
+def verificar_cadeia(eventos: list[dict], chave_servico_b64: str, checkpoints: list[dict] | None = None) -> Relatorio:
     rel = Relatorio(eventos=len(eventos))
+    rel.problemas += verificar_checkpoints(eventos, checkpoints or [], chave_servico_b64)
     esperado, anterior, chaves = 1, GENESE, {}
     for ev in sorted(eventos, key=lambda e: e["seq"]):
         s = ev["seq"]
@@ -50,18 +54,59 @@ def verificar_cadeia(eventos: list[dict], chave_servico_b64: str) -> Relatorio:
     return rel
 
 
+def verificar_checkpoints(eventos: list[dict], checkpoints: list[dict], chave_servico_b64: str) -> list[str]:
+    problemas = []
+    ordenados = sorted(eventos, key=lambda e: e["seq"])
+    for cp in checkpoints:
+        n = cp["tamanho"]
+        if not cps.assinatura_valida(cp, chave_servico_b64):
+            problemas.append(f"assinatura do checkpoint de {n} eventos inválida")
+            continue
+        if n > len(ordenados):
+            problemas.append(f"truncamento: o checkpoint cobre {n} eventos, o ledger tem {len(ordenados)}")
+            continue
+        prefixo = ordenados[:n]
+        if merkle.raiz([merkle.folha(e["hash_evento"]) for e in prefixo]).hex() != cp["raiz"]:
+            problemas.append(f"checkpoint de {n} eventos divergente: a raiz recalculada não confere")
+        elif n and prefixo[-1]["hash_evento"] != cp["hash_ultimo_evento"]:
+            problemas.append(f"checkpoint de {n} eventos divergente: o último evento não confere")
+    return problemas
+
+
+def verificar_prova(prova: dict, checkpoints: list[dict], chave_servico_b64: str) -> bool:
+    """A prova vale se houver um checkpoint autêntico do mesmo tamanho cuja raiz ela reconstrói."""
+    for cp in checkpoints:
+        if cp["tamanho"] == prova["tamanho"] and cps.assinatura_valida(cp, chave_servico_b64):
+            return merkle.verificar_inclusao(merkle.folha(prova["hash_evento"]), prova["seq"] - 1, prova["tamanho"],
+                                             [bytes.fromhex(h) for h in prova["caminho"]], bytes.fromhex(cp["raiz"]))
+    return False
+
+
+def _jsonl(caminho) -> list[dict]:
+    with open(caminho, encoding="utf-8") as f:
+        return [json.loads(linha) for linha in f if linha.strip()]
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Verifica um ledger exportado (JSON Lines).")
     ap.add_argument("arquivo")
     ap.add_argument("--chave-servico", required=True, help="chave pública do serviço (base64)")
+    ap.add_argument("--checkpoints", help="checkpoints assinados (JSON Lines), guardados fora do banco")
+    ap.add_argument("--prova", help="prova de inclusão (JSON) a validar contra os checkpoints")
     a = ap.parse_args(argv)
-    with open(a.arquivo, encoding="utf-8") as f:
-        eventos = [json.loads(linha) for linha in f if linha.strip()]
-    rel = verificar_cadeia(eventos, a.chave_servico)
-    print(f"{rel.eventos} eventos verificados: {'ÍNTEGRO' if rel.integro else 'PROBLEMAS ENCONTRADOS'}")
+    checkpoints = _jsonl(a.checkpoints) if a.checkpoints else []
+    rel = verificar_cadeia(_jsonl(a.arquivo), a.chave_servico, checkpoints)
+    extra = f" e {len(checkpoints)} checkpoints" if checkpoints else ""
+    print(f"{rel.eventos} eventos{extra} verificados: {'ÍNTEGRO' if rel.integro else 'PROBLEMAS ENCONTRADOS'}")
     for p in rel.problemas:
         print(" -", p)
-    sys.exit(0 if rel.integro else 1)
+    prova_ok = True
+    if a.prova:
+        with open(a.prova, encoding="utf-8") as f:
+            prova = json.load(f)
+        prova_ok = verificar_prova(prova, checkpoints, a.chave_servico)
+        print(f"prova de inclusão do evento {prova['seq']}: {'VÁLIDA' if prova_ok else 'INVÁLIDA'}")
+    sys.exit(0 if rel.integro and prova_ok else 1)
 
 
 if __name__ == "__main__":

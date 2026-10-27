@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from ref04 import cripto, db
+from ref04 import checkpoints, cripto, db
 from ref04.api import criar_app, emitir_token
 from ref04.bootstrap import aplicar as bootstrap
 from ref04.carga import carregar
@@ -48,8 +48,9 @@ class Ambiente:
         carregar(self.conn, FonteSnapshot(RAIZ / "dados" / "snapshot_exemplo.json"))
         self.relogio = Relogio()
         self.chave_hmac = os.urandom(32)
+        self.repositorio = checkpoints.Repositorio(tmp_path / "checkpoints")
         self.servico = Servico(self.conn, cripto.gerar_chave(), ExecutorLocal(), chave_hmac=self.chave_hmac,
-                               relogio=self.relogio)
+                               repositorio_checkpoints=self.repositorio, relogio=self.relogio)
         app = self.app = criar_app(self.servico, SEGREDO)
         self.http = TestClient(app, headers=self.token("ana", "oficial"))   # padrão: oficial da titular
         self.anonimo = TestClient(app)

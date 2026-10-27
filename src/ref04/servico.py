@@ -8,7 +8,7 @@ from datetime import timedelta
 
 from psycopg.types.json import Jsonb
 
-from . import politica, registro
+from . import checkpoints, politica, registro
 from .canonico import canonico, hash_canonico
 from .cripto import publica_b64, verificar
 from .ledger import Ledger
@@ -47,9 +47,11 @@ def ref_alvo(matricula: str, chave_hmac: bytes) -> str:
 
 
 class Servico:
-    def __init__(self, conn, chave_servico, executor, *, chave_hmac: bytes, audiencia="ref04-gateway",
+    def __init__(self, conn, chave_servico, executor, *, chave_hmac: bytes,
+                 repositorio_checkpoints: checkpoints.Repositorio | None = None, audiencia="ref04-gateway",
                  relogio=agora_utc):
         self.conn = conn
+        self.repositorio_checkpoints = repositorio_checkpoints
         self.chave_servico = chave_servico
         self.chave_hmac = chave_hmac
         self.ledger = Ledger(chave_servico, relogio)
@@ -88,6 +90,42 @@ class Servico:
         except Exception:
             log.exception("falha ao registrar bloqueio no ledger: operacao=%s motivo=%s ator=%s",
                           id_operacao, b.motivo, ator)
+            return
+        if b.motivo == "operacao_expirada":
+            self._checkpoint_ao_terminar(id_operacao)
+
+    # ---------- checkpoints ----------
+    def emitir_checkpoint(self) -> dict:
+        """Assina a raiz de Merkle de todo o ledger e grava o checkpoint fora do banco."""
+        if self.repositorio_checkpoints is None:
+            raise RuntimeError("repositório de checkpoints não configurado")
+        cp = checkpoints.emitir(self.ledger.eventos(self.conn), self.chave_servico, self.relogio())
+        self.repositorio_checkpoints.gravar(cp)
+        return cp
+
+    def _checkpoint_ao_terminar(self, id_operacao):
+        """Emitido depois do commit do término. Uma falha aqui não desfaz a operação já registrada."""
+        if self.repositorio_checkpoints is None:
+            return
+        try:
+            self.emitir_checkpoint()
+        except Exception:
+            log.exception("falha ao emitir checkpoint ao fim da operação %s (diretório %s)",
+                          id_operacao, self.repositorio_checkpoints.caminho.parent)
+
+    def listar_checkpoints(self) -> list[dict]:
+        return self.repositorio_checkpoints.listar() if self.repositorio_checkpoints else []
+
+    def prova_inclusao(self, seq: int, tamanho: int | None = None) -> dict:
+        if tamanho is None:
+            ultimo = self.repositorio_checkpoints.ultimo() if self.repositorio_checkpoints else None
+            if ultimo is None:
+                raise NaoEncontrado("nenhum checkpoint emitido")
+            tamanho = ultimo["tamanho"]
+        try:
+            return checkpoints.prova(self.ledger.eventos(self.conn), seq, tamanho)
+        except IndexError as ex:
+            raise NaoEncontrado(str(ex))
 
     # ---------- aprovadores ----------
     def _validar_janela(self, emitido_em: str, expira_em: str, prefixo: str):
@@ -295,6 +333,8 @@ class Servico:
         except Bloqueio as b:
             self._registrar_pos_bloqueio(id_op, b, d.envelope.aprovador_id)
             raise
+        if tipo == "recusa_registrada":
+            self._checkpoint_ao_terminar(id_op)
         return self.visao_operacional(id_op)
 
     # ---------- execução ----------
@@ -348,6 +388,7 @@ class Servico:
         except Bloqueio as b:
             self._registrar_pos_bloqueio(id_op, b, executor_usuario["id"])
             raise
+        self._checkpoint_ao_terminar(id_op)
         return self.visao_operacional(id_op)
 
     # ---------- visões ----------
