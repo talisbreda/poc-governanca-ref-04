@@ -1,5 +1,6 @@
 """Serviço de governança: criação, decisão (aprovação/recusa) e execução de operações."""
 import copy
+import logging
 import uuid
 from datetime import timedelta
 
@@ -9,13 +10,15 @@ from . import politica, registro
 from .canonico import canonico, hash_canonico
 from .cripto import publica_b64, verificar
 from .ledger import Ledger
-from .modelos import AprovadorEntrada, DecisaoEntrada, SolicitacaoEntrada
+from .modelos import CadastroEntrada, DecisaoEntrada, Endosso, SolicitacaoEntrada
 from .operacao import NAO_TERMINAIS, Operacao
 from .tempo import agora_utc, de_iso, iso
 
 VALIDADE_MAXIMA_ENVELOPE = timedelta(hours=24)
 TOLERANCIA_RELOGIO = timedelta(minutes=2)
 PRAZO_OPERACAO = timedelta(days=7)
+
+log = logging.getLogger(__name__)
 
 
 class Bloqueio(Exception):
@@ -73,17 +76,72 @@ class Servico:
                     self.ledger.anexar(self.conn, "tentativa_bloqueada", id_operacao,
                                        {"motivo": b.motivo, "detalhe": b.detalhe, "ator": ator})
         except Exception:
-            pass  # operação inexistente: nada a registrar
+            log.exception("falha ao registrar bloqueio no ledger: operacao=%s motivo=%s ator=%s",
+                          id_operacao, b.motivo, ator)
 
     # ---------- aprovadores ----------
-    def registrar_aprovador(self, a: AprovadorEntrada, por: str):
-        with self.conn.transaction():
-            self.conn.execute(
-                "INSERT INTO aprovadores (id, nome, papel, serventia, chave_publica) VALUES (%s,%s,%s,%s,%s)",
-                (a.id, a.nome, a.papel, a.serventia, a.chave_publica))
-            self.ledger.anexar(self.conn, "aprovador_registrado", None,
-                               {"aprovador_id": a.id, "papel": a.papel, "serventia": a.serventia,
-                                "chave_publica": a.chave_publica, "registrado_por": por})
+    def _validar_janela(self, emitido_em: str, expira_em: str, prefixo: str):
+        agora, emitido, expira = self.relogio(), de_iso(emitido_em), de_iso(expira_em)
+        if expira <= agora:
+            raise Bloqueio(f"{prefixo}_expirado")
+        if emitido > agora + TOLERANCIA_RELOGIO:
+            raise Bloqueio("emitido_no_futuro")
+        if expira - emitido > VALIDADE_MAXIMA_ENVELOPE:
+            raise Bloqueio("validade_excessiva")
+
+    def _validar_endosso(self, e: Endosso, hash_novo: str) -> dict:
+        env = e.envelope
+        endossante = self._aprovador(env.endossante_id)
+        if not endossante:
+            raise Bloqueio("endossante_desconhecido", env.endossante_id)
+        if not verificar(endossante["chave_publica"], canonico(env.model_dump()), e.assinatura):
+            raise Bloqueio("assinatura_invalida", env.endossante_id)
+        if self.ledger.nonce_usado(self.conn, env.nonce):
+            raise Bloqueio("replay", f"nonce de {env.endossante_id} já utilizado")
+        if env.audiencia != self.audiencia:
+            raise Bloqueio("audiencia_incorreta", env.endossante_id)
+        if env.hash_aprovador != hash_novo:
+            raise Bloqueio("endosso_de_outro_cadastro", env.endossante_id)
+        self._validar_janela(env.emitido_em, env.expira_em, "endosso")
+        return endossante
+
+    def cadastrar_aprovador(self, c: CadastroEntrada, submetido_por: str) -> dict:
+        """Cadastro governado (OP-05): exige endossos que ocupem todas as vagas do nível 3."""
+        novo = c.aprovador
+        try:
+            with self.conn.transaction():
+                self.conn.execute("SELECT pg_advisory_xact_lock(%s)", (4004,))
+                if novo.papel == "corregedor":
+                    raise Bloqueio("corregedor_somente_bootstrap")
+                if self.conn.execute("SELECT 1 FROM aprovadores WHERE id = %s", (novo.id,)).fetchone():
+                    raise Bloqueio("aprovador_existente", novo.id)
+                hash_novo = hash_canonico(novo.model_dump())
+                vagas = politica.vagas_do_nivel(politica.CATALOGO["OP-05"]["nivel"])
+                ocupadas, aceitos = set(), []
+                for e in c.endossos:
+                    if any(a.envelope.endossante_id == e.envelope.endossante_id for a in aceitos):
+                        continue   # o mesmo endossante conta uma vez
+                    endossante = self._validar_endosso(e, hash_novo)
+                    try:
+                        ocupadas.add(politica.preencher_vaga(vagas, ocupadas, endossante["papel"],
+                                                             endossante["serventia"], novo.serventia))
+                    except politica.VagaIndisponivel as ex:
+                        raise Bloqueio(ex.motivo, e.envelope.endossante_id)
+                    aceitos.append(e)
+                faltam = [v["papeis"][0] for i, v in enumerate(vagas) if i not in ocupadas]
+                if faltam:
+                    raise Bloqueio("endossos_insuficientes", "faltam: " + ", ".join(faltam))
+                self.conn.execute(
+                    "INSERT INTO aprovadores (id, nome, papel, serventia, chave_publica) VALUES (%s,%s,%s,%s,%s)",
+                    (novo.id, novo.nome, novo.papel, novo.serventia, novo.chave_publica))
+                self.ledger.anexar(self.conn, "aprovador_registrado", None, {
+                    "aprovador_id": novo.id, "papel": novo.papel, "serventia": novo.serventia,
+                    "chave_publica": novo.chave_publica, "origem": "endossos",
+                    "endossos": [a.model_dump() for a in aceitos], "submetido_por": submetido_por})
+        except Bloqueio as b:
+            self._registrar_pos_bloqueio(None, b, submetido_por)
+            raise
+        return {"registrado": novo.id}
 
     def _aprovador(self, id_aprovador):
         return self.conn.execute("SELECT * FROM aprovadores WHERE id = %s AND ativo", (id_aprovador,)).fetchone()
@@ -167,13 +225,7 @@ class Servico:
             raise Bloqueio("conteudo_divergente", "o envelope assina outra versão da solicitação")
         if env.hash_alvo != op.hash_alvo:
             raise Bloqueio("alvo_divergente")
-        agora, emitido, expira = self.relogio(), de_iso(env.emitido_em), de_iso(env.expira_em)
-        if expira <= agora:
-            raise Bloqueio("envelope_expirado")
-        if emitido > agora + TOLERANCIA_RELOGIO:
-            raise Bloqueio("emitido_no_futuro")
-        if expira - emitido > VALIDADE_MAXIMA_ENVELOPE:
-            raise Bloqueio("validade_excessiva")
+        self._validar_janela(env.emitido_em, env.expira_em, "envelope")
         if env.aprovador_id == op.solicitante_id:
             raise Bloqueio("solicitante_nao_pode_aprovar")
         if aprovador["papel"] not in op.papeis_permitidos:

@@ -48,5 +48,7 @@ class Ledger:
 
     @staticmethod
     def nonce_usado(conn, nonce: str) -> bool:
-        return conn.execute("SELECT 1 FROM eventos WHERE payload -> 'envelope' ->> 'nonce' = %s",
-                            (nonce,)).fetchone() is not None
+        """Procura o nonce em aprovações e recusas e nos endossos de cadastro."""
+        endosso = Jsonb([{"envelope": {"nonce": nonce}}])
+        return conn.execute("SELECT 1 FROM eventos WHERE payload -> 'envelope' ->> 'nonce' = %s"
+                            " OR payload -> 'endossos' @> %s", (nonce, endosso)).fetchone() is not None

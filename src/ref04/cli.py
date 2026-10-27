@@ -16,7 +16,7 @@ import httpx
 
 from . import cripto
 from .canonico import canonico, hash_canonico
-from .modelos import Envelope
+from .modelos import AprovadorEntrada, Envelope, EnvelopeEndosso
 from .tempo import agora_utc, iso
 
 
@@ -49,6 +49,26 @@ def decidir(cliente: httpx.Client, id_op: str, aprovador_id: str, chave, decisao
     return cliente.post(f"/operacoes/{id_op}/decisoes", json=corpo)
 
 
+def construir_endosso(dados: dict, endossante_id: str, audiencia: str, validade_min: int = 60,
+                      agora=None) -> dict:
+    """Endosso de cadastro (OP-05): o endossante assina o hash dos dados exatos do novo aprovador."""
+    AprovadorEntrada(**dados)   # recusa endossar dados malformados
+    agora = agora or agora_utc()
+    return EnvelopeEndosso(hash_aprovador=hash_canonico(dados), audiencia=audiencia, endossante_id=endossante_id,
+                           nonce=secrets.token_hex(16), emitido_em=iso(agora),
+                           expira_em=iso(agora + timedelta(minutes=validade_min))).model_dump()
+
+
+def cadastrar(cliente: httpx.Client, dados: dict, endossos: list[dict], headers: dict) -> httpx.Response:
+    return cliente.post("/aprovadores", json={"aprovador": dados, "endossos": endossos}, headers=headers)
+
+
+def _resumo_cadastro(dados: dict) -> str:
+    return (f"Cadastro de aprovador: {dados['id']} ({dados['nome']}), papel {dados['papel']}, "
+            f"serventia {dados['serventia']}\nChave pública: {dados['chave_publica']}\n"
+            f"Hash dos dados: {hash_canonico(dados)}")
+
+
 def _resumo(v: dict) -> str:
     linhas = [f"Operação {v['id_operacao']} ({v['tipo_operacao']}), estado: {v['estado']}",
               f"Ato: {v['conteudo']['matricula']}   Solicitante: {v['conteudo']['solicitante_id']}",
@@ -75,9 +95,21 @@ def main(argv=None):
         d.add_argument("--id", required=True)
         d.add_argument("--chave", required=True)
         d.add_argument("--validade-min", type=int, default=60)
+    e = sub.add_parser("endossar", help="assina o endosso de cadastro de um novo aprovador")
+    e.add_argument("--id", required=True, help="id do endossante")
+    e.add_argument("--chave", required=True)
+    e.add_argument("--dados", required=True, help="JSON com id, nome, papel, serventia e chave_publica")
+    e.add_argument("--audiencia", default=os.environ.get("REF04_AUDIENCIA", "ref04-gateway"))
+    e.add_argument("--validade-min", type=int, default=60)
+    e.add_argument("--saida", help="arquivo do endosso (padrão: saída padrão)")
+    ca = sub.add_parser("cadastrar-aprovador", help="envia os dados do novo aprovador com os endossos")
+    ca.add_argument("--dados", required=True)
+    ca.add_argument("--endossos", nargs="+", required=True, help="arquivos gerados por 'endossar'")
+    ca.add_argument("--token", default=os.environ.get("REF04_TOKEN"))
     t = sub.add_parser("token", help="emite JWT de desenvolvimento")
     t.add_argument("--usuario", required=True)
     t.add_argument("--papel", required=True)
+    t.add_argument("--serventia")
     a = ap.parse_args(argv)
 
     if a.cmd == "chaves":
@@ -88,9 +120,26 @@ def main(argv=None):
         return
     if a.cmd == "token":
         from .api import emitir_token
-        print(emitir_token(a.usuario, a.papel, os.environ["REF04_JWT_SECRET"]))
+        print(emitir_token(a.usuario, a.papel, os.environ["REF04_JWT_SECRET"], a.serventia))
+        return
+    if a.cmd == "endossar":
+        dados = json.loads(open(a.dados, encoding="utf-8").read())
+        print(_resumo_cadastro(dados), file=sys.stderr)
+        endosso = assinar_envelope(construir_endosso(dados, a.id, a.audiencia, a.validade_min),
+                                   cripto.carregar_privada(a.chave))
+        texto = json.dumps(endosso, indent=2, ensure_ascii=False)
+        if a.saida:
+            open(a.saida, "w", encoding="utf-8").write(texto)
+        else:
+            print(texto)
         return
     with httpx.Client(base_url=a.url, timeout=20) as cli:
+        if a.cmd == "cadastrar-aprovador":
+            dados = json.loads(open(a.dados, encoding="utf-8").read())
+            endossos = [json.loads(open(f, encoding="utf-8").read()) for f in a.endossos]
+            resp = cadastrar(cli, dados, endossos, {"Authorization": f"Bearer {a.token}"})
+            print(json.dumps(resp.json(), indent=2, ensure_ascii=False))
+            sys.exit(0 if resp.is_success else 1)
         try:
             if a.cmd == "revisar":
                 v = cli.get(f"/operacoes/{a.operacao}").raise_for_status().json()

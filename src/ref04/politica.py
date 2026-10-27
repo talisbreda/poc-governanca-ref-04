@@ -11,7 +11,7 @@ import re
 
 VERSAO = "piso-v2"
 
-PAPEIS_APROVADORES = {"oficial", "substituto"}
+PAPEIS_APROVADORES = {"oficial", "substituto", "corregedor"}
 PAPEIS_SOLICITANTES = {"oficial", "substituto", "escrevente"}
 
 ATRIBUTOS_IDENTIDADE = {"nome", "nome_apos_casamento", "sexo", "data_nascimento", "cpf"}

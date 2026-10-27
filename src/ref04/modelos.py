@@ -52,6 +52,29 @@ class DecisaoEntrada(BaseModel):
 class AprovadorEntrada(BaseModel):
     id: str
     nome: str
-    papel: Literal["oficial", "substituto", "escrevente"]
+    papel: Literal["oficial", "substituto", "escrevente", "corregedor"]
     serventia: str
     chave_publica: str
+
+
+class EnvelopeEndosso(BaseModel):
+    """O que cada endossante assina para autorizar o cadastro de um aprovador (OP-05).
+    Vincula o endosso aos dados exatos do novo aprovador, ao destino e a uma janela de validade."""
+    versao_envelope: Literal[1] = 1
+    tipo: Literal["endosso_cadastro"] = "endosso_cadastro"
+    hash_aprovador: str
+    audiencia: str
+    endossante_id: str
+    nonce: str = Field(min_length=16)
+    emitido_em: str
+    expira_em: str
+
+
+class Endosso(BaseModel):
+    envelope: EnvelopeEndosso
+    assinatura: str
+
+
+class CadastroEntrada(BaseModel):
+    aprovador: AprovadorEntrada
+    endossos: list[Endosso] = []

@@ -7,14 +7,24 @@ from fastapi.responses import JSONResponse
 
 from . import cripto, db
 from .executores import ExecutorLocal
-from .modelos import AprovadorEntrada, DecisaoEntrada, SolicitacaoEntrada
+from .modelos import CadastroEntrada, DecisaoEntrada, SolicitacaoEntrada
 from .servico import Bloqueio, NaoEncontrado, Servico
 from .verificador import verificar_cadeia
 
 
-def emitir_token(usuario: str, papel: str, segredo: str) -> str:
-    """JWT de desenvolvimento (HS256). Em produção, viria do provedor de identidade."""
-    return jwt.encode({"sub": usuario, "papel": papel}, segredo, algorithm="HS256")
+def emitir_token(usuario: str, papel: str, segredo: str, serventia: str | None = None) -> str:
+    """JWT de desenvolvimento (HS256). Em produção, viria do provedor de identidade.
+    O corregedor não pertence a uma serventia e recebe token sem a claim `serventia`."""
+    claims = {"sub": usuario, "papel": papel}
+    if serventia:
+        claims["serventia"] = serventia
+    return jwt.encode(claims, segredo, algorithm="HS256")
+
+
+def usuario_do_token(token: str, segredo: str) -> dict:
+    """Decodifica o JWT. Levanta jwt.PyJWTError ou KeyError se o token for inválido."""
+    claims = jwt.decode(token, segredo, algorithms=["HS256"])
+    return {"id": claims["sub"], "papel": claims["papel"], "serventia": claims.get("serventia")}
 
 
 def criar_app(servico: Servico, segredo_jwt: str) -> FastAPI:
@@ -23,8 +33,7 @@ def criar_app(servico: Servico, segredo_jwt: str) -> FastAPI:
 
     def usuario(authorization: str = Header(...)) -> dict:
         try:
-            claims = jwt.decode(authorization.removeprefix("Bearer "), segredo_jwt, algorithms=["HS256"])
-            return {"id": claims["sub"], "papel": claims["papel"]}
+            return usuario_do_token(authorization.removeprefix("Bearer "), segredo_jwt)
         except (jwt.PyJWTError, KeyError):
             raise HTTPException(401, "token inválido")
 
@@ -37,11 +46,9 @@ def criar_app(servico: Servico, segredo_jwt: str) -> FastAPI:
         return JSONResponse(status_code=404, content={"nao_encontrado": str(e)})
 
     @app.post("/aprovadores", status_code=201)
-    def registrar_aprovador(a: AprovadorEntrada, u: dict = Depends(usuario)):
-        if u["papel"] != "oficial":
-            raise HTTPException(403, "somente o oficial registra aprovadores")
-        servico.registrar_aprovador(a, por=u["id"])
-        return {"registrado": a.id}
+    def cadastrar_aprovador(c: CadastroEntrada, u: dict = Depends(usuario)):
+        # Autorizado pelos endossos assinados (OP-05), não pelo papel de quem submete.
+        return servico.cadastrar_aprovador(c, submetido_por=u["id"])
 
     @app.post("/operacoes", status_code=201)
     def criar(e: SolicitacaoEntrada, u: dict = Depends(usuario)):

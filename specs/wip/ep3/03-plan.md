@@ -33,19 +33,19 @@ Cada seção `###` é um commit (Conventional Commits, branch `ep3`). Ao fim de 
 
 ### S2. Bootstrap e cadastro governado de aprovadores
 
-- [ ] TASK-06 — Papel `corregedor` em `modelos.py` e `politica.py`; claim `serventia` no token (`emitir_token`, dependência `usuario`)
+- [x] TASK-06 — Papel `corregedor` em `modelos.py` e `politica.py`; claim `serventia` no token (`emitir_token`, dependência `usuario`)
   - Spec ref: D2
   - Done quando: token com e sem serventia decodificado corretamente; corregedor aceito em `AprovadorEntrada`
 
-- [ ] TASK-07 — `bootstrap.py` (arquivo ou stdin, idempotente, eventos com origem `bootstrap`), `dados/aprovadores_exemplo.json`, passo no Compose; `conftest.py` passa a usar bootstrap com aprovadores da serventia do snapshot, um aprovador de outra serventia e o corregedor `rui`
+- [x] TASK-07 — `bootstrap.py` (arquivo ou stdin, idempotente, eventos com origem `bootstrap`), `dados/aprovadores_exemplo.json`, passo no Compose; `conftest.py` passa a usar bootstrap com aprovadores da serventia do snapshot, um aprovador de outra serventia e o corregedor `rui`
   - Spec ref: AC-09
   - Done quando: bootstrap duas vezes não duplica; testes existentes passando com o novo `conftest`
 
-- [ ] TASK-08 — `EnvelopeEndosso`; `POST /aprovadores` com endossos (validação, deduplicação, vagas de OP-05, `corregedor_somente_bootstrap`, `aprovador_existente`); `nonce_usado` busca também em `endossos`; `tentativa_bloqueada` com `id_operacao` nulo
+- [x] TASK-08 — `EnvelopeEndosso`; `POST /aprovadores` com endossos (validação, deduplicação, vagas de OP-05, `corregedor_somente_bootstrap`, `aprovador_existente`); `nonce_usado` busca também em `endossos`; `tentativa_bloqueada` com `id_operacao` nulo
   - Spec ref: AC-10, AC-11, AC-12, AC-13
   - Done quando: `tests/test_cadastro.py` cobre oficial sozinho (bloqueado), endossos insuficientes, endossos válidos, endosso reutilizado, sobre outros dados, expirado, duplicado no mesmo pedido e cadastro de corregedor
 
-- [ ] TASK-09 — CLI: comandos `endossar` (gera o endosso assinado em arquivo) e `cadastrar-aprovador` (envia dados e endossos com token)
+- [x] TASK-09 — CLI: comandos `endossar` (gera o endosso assinado em arquivo) e `cadastrar-aprovador` (envia dados e endossos com token)
   - Spec ref: AC-16 (parte)
   - Done quando: teste de ponta a ponta cadastra um aprovador usando as funções da CLI
 

@@ -27,4 +27,5 @@ services:
     command: >
       sh -c "python -m ref04.migracao &&
              python -m ref04.carga --snapshot $${REF04_SNAPSHOT:-dados/snapshot_exemplo.json} &&
+             if [ -n \"$${REF04_BOOTSTRAP:-}\" ]; then python -m ref04.bootstrap $${REF04_BOOTSTRAP}; fi &&
              uvicorn ref04.api:criar_app_env --factory --host 0.0.0.0 --port 8000"
