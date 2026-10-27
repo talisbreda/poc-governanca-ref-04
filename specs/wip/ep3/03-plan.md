@@ -117,7 +117,7 @@ Cada seção `###` é um commit (Conventional Commits, branch `ep3`). Ao fim de 
 
 ### S8. Métricas
 
-- [ ] TASK-24 — `scripts/metricas.py`: latência p50/p95 por nível (30 operações cada), eventos e bytes por operação, verificação e provas para 100, 1.000 e 10.000 eventos
+- [x] TASK-24 — `scripts/metricas.py`: latência p50/p95 por nível (30 operações cada), eventos e bytes por operação, verificação e provas para 100, 1.000 e 10.000 eventos
   - Spec ref: AC-29, AC-30
   - Done quando: `evidencias/metricas_ep3.{json,md}` gerados
 

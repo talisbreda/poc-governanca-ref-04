@@ -1,0 +1,60 @@
+{
+  "medido_em": "2026-10-27T02:38:04.294448Z",
+  "repeticoes": 30,
+  "sobrecarga": {
+    "1": {
+      "operacoes": 30,
+      "aprovacoes": 1,
+      "p50_ms": 75.36,
+      "p95_ms": 97.28,
+      "media_ms": 77.61,
+      "eventos_por_operacao": 3.0,
+      "bytes_por_operacao": 2972
+    },
+    "2": {
+      "operacoes": 30,
+      "aprovacoes": 2,
+      "p50_ms": 119.36,
+      "p95_ms": 144.48,
+      "media_ms": 118.19,
+      "eventos_por_operacao": 4.0,
+      "bytes_por_operacao": 4032
+    },
+    "3": {
+      "operacoes": 30,
+      "aprovacoes": 3,
+      "p50_ms": 151.24,
+      "p95_ms": 172.13,
+      "media_ms": 150.5,
+      "eventos_por_operacao": 5.0,
+      "bytes_por_operacao": 5191
+    },
+    "eventos_no_ledger_ao_final": 363
+  },
+  "verificacao": {
+    "100": {
+      "integro": true,
+      "verificacao_completa_ms": 21.3,
+      "raiz_merkle_ms": 0.16,
+      "prova_hashes": 7,
+      "prova_bytes": 224,
+      "verificacao_prova_ms": 0.0093
+    },
+    "1000": {
+      "integro": true,
+      "verificacao_completa_ms": 211.9,
+      "raiz_merkle_ms": 1.51,
+      "prova_hashes": 10,
+      "prova_bytes": 320,
+      "verificacao_prova_ms": 0.0124
+    },
+    "10000": {
+      "integro": true,
+      "verificacao_completa_ms": 2119.0,
+      "raiz_merkle_ms": 14.97,
+      "prova_hashes": 14,
+      "prova_bytes": 448,
+      "verificacao_prova_ms": 0.0167
+    }
+  }
+}
