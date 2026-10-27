@@ -1,6 +1,7 @@
 """Assinaturas Ed25519 (biblioteca cryptography). Nenhuma primitiva própria."""
 import base64
 import os
+import secrets
 from pathlib import Path
 
 from cryptography.exceptions import InvalidSignature
@@ -31,6 +32,18 @@ def carregar_ou_criar(caminho) -> Ed25519PrivateKey:
     chave = gerar_chave()
     salvar_privada(chave, caminho)
     return chave
+
+
+def carregar_ou_criar_segredo(caminho, tamanho: int = 32) -> bytes:
+    """Segredo simétrico (ex.: chave do HMAC do pseudônimo), criado uma vez e gravado com permissão 600."""
+    caminho = Path(caminho)
+    if caminho.exists():
+        return caminho.read_bytes()
+    caminho.parent.mkdir(parents=True, exist_ok=True)
+    segredo = secrets.token_bytes(tamanho)
+    caminho.write_bytes(segredo)
+    os.chmod(caminho, 0o600)
+    return segredo
 
 
 def publica_b64(chave) -> str:

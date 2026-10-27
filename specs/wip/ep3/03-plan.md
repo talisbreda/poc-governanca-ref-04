@@ -69,15 +69,15 @@ Cada seção `###` é um commit (Conventional Commits, branch `ep3`). Ao fim de 
 
 ### S4. Consultas autenticadas e `ref_alvo` com HMAC
 
-- [ ] TASK-14 — Dependência `usuario` com `Header(None)` e 401; regras de acesso da visão operacional (titular ou corregedor) e da auditoria (oficial ou corregedor); exportação e verificação públicas
+- [x] TASK-14 — Dependência `usuario` com `Header(None)` e 401; regras de acesso da visão operacional (titular ou corregedor) e da auditoria (oficial ou corregedor); exportação e verificação públicas
   - Spec ref: AC-14, AC-15
   - Done quando: `tests/test_consultas.py` cobre sem token (401), outra serventia (403), corregedor (200), auditoria por escrevente (403), exportação sem token (200)
 
-- [ ] TASK-15 — CLI com `--token` e `REF04_TOKEN`; `decidir()` com `headers`; `conftest` atualizado
+- [x] TASK-15 — CLI com `--token` e `REF04_TOKEN`; `decidir()` com `headers`; `conftest` atualizado
   - Spec ref: AC-16
   - Done quando: revisar, aprovar e endossar funcionam com token nos testes
 
-- [ ] TASK-16 — `cripto.carregar_ou_criar_segredo`; `ref_alvo` com HMAC; `Servico` recebe `chave_hmac`; variável `REF04_CHAVE_HMAC`
+- [x] TASK-16 — `cripto.carregar_ou_criar_segredo`; `ref_alvo` com HMAC; `Servico` recebe `chave_hmac`; variável `REF04_CHAVE_HMAC`
   - Spec ref: AC-17
   - Done quando: teste mostra `ref_alvo` estável por matrícula e diferente do hash sem chave
 

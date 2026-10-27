@@ -43,8 +43,9 @@ def assinar_envelope(envelope: dict, chave) -> dict:
 
 
 def decidir(cliente: httpx.Client, id_op: str, aprovador_id: str, chave, decisao="aprova",
-            validade_min=60, agora=None) -> httpx.Response:
-    visao = cliente.get(f"/operacoes/{id_op}").raise_for_status().json()
+            validade_min=60, agora=None, headers: dict | None = None) -> httpx.Response:
+    """A leitura da operação exige token; o envio da decisão é autenticado pela assinatura."""
+    visao = cliente.get(f"/operacoes/{id_op}", headers=headers).raise_for_status().json()
     corpo = assinar_envelope(construir_envelope(visao, aprovador_id, decisao, validade_min, agora), chave)
     return cliente.post(f"/operacoes/{id_op}/decisoes", json=corpo)
 
@@ -80,9 +81,15 @@ def _resumo(v: dict) -> str:
     return "\n".join(linhas)
 
 
+def _cliente(url: str, token: str | None) -> httpx.Client:
+    headers = {"Authorization": f"Bearer {token}"} if token else {}
+    return httpx.Client(base_url=url, timeout=20, headers=headers)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="ref04-aprovador")
     ap.add_argument("--url", default=os.environ.get("REF04_URL", "http://localhost:8000"))
+    ap.add_argument("--token", default=os.environ.get("REF04_TOKEN"), help="JWT do usuário (ou REF04_TOKEN)")
     sub = ap.add_subparsers(dest="cmd", required=True)
     c = sub.add_parser("chaves", help="gera o par de chaves do aprovador")
     c.add_argument("--id", required=True)
@@ -105,7 +112,6 @@ def main(argv=None):
     ca = sub.add_parser("cadastrar-aprovador", help="envia os dados do novo aprovador com os endossos")
     ca.add_argument("--dados", required=True)
     ca.add_argument("--endossos", nargs="+", required=True, help="arquivos gerados por 'endossar'")
-    ca.add_argument("--token", default=os.environ.get("REF04_TOKEN"))
     t = sub.add_parser("token", help="emite JWT de desenvolvimento")
     t.add_argument("--usuario", required=True)
     t.add_argument("--papel", required=True)
@@ -133,11 +139,11 @@ def main(argv=None):
         else:
             print(texto)
         return
-    with httpx.Client(base_url=a.url, timeout=20) as cli:
+    with _cliente(a.url, a.token) as cli:
         if a.cmd == "cadastrar-aprovador":
             dados = json.loads(open(a.dados, encoding="utf-8").read())
             endossos = [json.loads(open(f, encoding="utf-8").read()) for f in a.endossos]
-            resp = cadastrar(cli, dados, endossos, {"Authorization": f"Bearer {a.token}"})
+            resp = cadastrar(cli, dados, endossos, {})
             print(json.dumps(resp.json(), indent=2, ensure_ascii=False))
             sys.exit(0 if resp.is_success else 1)
         try:
@@ -152,6 +158,9 @@ def main(argv=None):
         except ConteudoNaoConfere as ex:
             print(f"NÃO ASSINADO: {ex}", file=sys.stderr)
             sys.exit(2)
+        except httpx.HTTPStatusError as ex:
+            print(f"ERRO HTTP {ex.response.status_code}: {ex.response.text}", file=sys.stderr)
+            sys.exit(1)
         print(json.dumps(resp.json(), indent=2, ensure_ascii=False))
         sys.exit(0 if resp.is_success else 1)
 

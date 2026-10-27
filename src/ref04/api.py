@@ -8,7 +8,7 @@ from fastapi.responses import JSONResponse
 from . import cripto, db
 from .executores import ExecutorLocal
 from .modelos import CadastroEntrada, DecisaoEntrada, SolicitacaoEntrada
-from .servico import Bloqueio, NaoEncontrado, Servico
+from .servico import Bloqueio, NaoEncontrado, Proibido, Servico
 from .verificador import verificar_cadeia
 
 
@@ -31,7 +31,9 @@ def criar_app(servico: Servico, segredo_jwt: str) -> FastAPI:
     app = FastAPI(title="REF-04 Gateway de Governança",
                   description="Aprovação múltipla vinculada ao conteúdo e ledger de evidências verificável.")
 
-    def usuario(authorization: str = Header(...)) -> dict:
+    def usuario(authorization: str | None = Header(None)) -> dict:
+        if not authorization:
+            raise HTTPException(401, "token ausente")
         try:
             return usuario_do_token(authorization.removeprefix("Bearer "), segredo_jwt)
         except (jwt.PyJWTError, KeyError):
@@ -40,6 +42,10 @@ def criar_app(servico: Servico, segredo_jwt: str) -> FastAPI:
     @app.exception_handler(Bloqueio)
     def _bloqueio(_, b: Bloqueio):
         return JSONResponse(status_code=409, content={"bloqueado": b.motivo, "detalhe": b.detalhe})
+
+    @app.exception_handler(Proibido)
+    def _proibido(_, e: Proibido):
+        return JSONResponse(status_code=403, content={"proibido": "sem acesso a esta operação"})
 
     @app.exception_handler(NaoEncontrado)
     def _nao_encontrado(_, e: NaoEncontrado):
@@ -55,8 +61,8 @@ def criar_app(servico: Servico, segredo_jwt: str) -> FastAPI:
         return servico.criar_operacao(e, u)
 
     @app.get("/operacoes/{id_op}")
-    def visao_operacional(id_op: str):
-        return servico.visao_operacional(id_op)
+    def visao_operacional(id_op: str, u: dict = Depends(usuario)):
+        return servico.visao_operacional(id_op, u)
 
     @app.put("/operacoes/{id_op}")
     def alterar(id_op: str, e: SolicitacaoEntrada, u: dict = Depends(usuario)):
@@ -72,9 +78,10 @@ def criar_app(servico: Servico, segredo_jwt: str) -> FastAPI:
         return servico.executar(id_op, u)
 
     @app.get("/operacoes/{id_op}/auditoria")
-    def auditoria(id_op: str):
-        return servico.visao_auditoria(id_op)
+    def auditoria(id_op: str, u: dict = Depends(usuario)):
+        return servico.visao_auditoria(id_op, u)
 
+    # Públicas: o ledger guarda só hashes e metadados, sem dados pessoais (verificação independente).
     @app.get("/ledger/exportacao")
     def exportacao():
         return {"chave_publica_servico": servico.chave_publica_servico, "eventos": servico.exportar_ledger()}
@@ -91,5 +98,7 @@ def criar_app_env() -> FastAPI:
     """Fábrica usada pelo uvicorn: uvicorn ref04.api:criar_app_env --factory"""
     conn = db.conectar(os.environ["REF04_DSN"])
     chave = cripto.carregar_ou_criar(os.environ.get("REF04_CHAVE_SERVICO", "chaves/servico.key"))
-    servico = Servico(conn, chave, ExecutorLocal(), audiencia=os.environ.get("REF04_AUDIENCIA", "ref04-gateway"))
+    chave_hmac = cripto.carregar_ou_criar_segredo(os.environ.get("REF04_CHAVE_HMAC", "chaves/hmac.key"))
+    servico = Servico(conn, chave, ExecutorLocal(), chave_hmac=chave_hmac,
+                      audiencia=os.environ.get("REF04_AUDIENCIA", "ref04-gateway"))
     return criar_app(servico, os.environ["REF04_JWT_SECRET"])

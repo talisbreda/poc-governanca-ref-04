@@ -1,5 +1,7 @@
 """Serviço de governança: criação, decisão (aprovação/recusa) e execução de operações."""
 import copy
+import hashlib
+import hmac
 import logging
 import uuid
 from datetime import timedelta
@@ -33,15 +35,23 @@ class NaoEncontrado(Exception):
     pass
 
 
-def ref_alvo(matricula: str) -> str:
-    """Identificador pseudônimo do ato, para o ledger não carregar a matrícula."""
-    return hash_canonico({"ref04_alvo": matricula})[:32]
+class Proibido(Exception):
+    """O usuário está autenticado, mas não pode ler esta operação."""
+
+
+def ref_alvo(matricula: str, chave_hmac: bytes) -> str:
+    """Identificador pseudônimo do ato, para o ledger não carregar a matrícula. É um HMAC com chave do
+    serviço: estável por matrícula, mas não pode ser recalculado (nem revertido por força bruta sobre a
+    estrutura previsível da matrícula) sem a chave."""
+    return hmac.new(chave_hmac, matricula.encode("utf-8"), hashlib.sha256).hexdigest()[:32]
 
 
 class Servico:
-    def __init__(self, conn, chave_servico, executor, audiencia="ref04-gateway", relogio=agora_utc):
+    def __init__(self, conn, chave_servico, executor, *, chave_hmac: bytes, audiencia="ref04-gateway",
+                 relogio=agora_utc):
         self.conn = conn
         self.chave_servico = chave_servico
+        self.chave_hmac = chave_hmac
         self.ledger = Ledger(chave_servico, relogio)
         self.executor = executor
         self.audiencia = audiencia
@@ -189,7 +199,7 @@ class Servico:
             self.conn.execute("INSERT INTO solicitacoes VALUES (%s,%s,%s)", (id_op, Jsonb(conteudo), iso(agora)))
             self.ledger.anexar(self.conn, "operacao_criada", id_op, {
                 "hash_solicitacao": hash_canonico(conteudo), "hash_alvo": hash_canonico(alvo),
-                "ref_alvo": ref_alvo(e.matricula), "tipo_operacao": e.tipo_operacao,
+                "ref_alvo": ref_alvo(e.matricula, self.chave_hmac), "tipo_operacao": e.tipo_operacao,
                 "campos": [a.campo for a in e.alteracoes], "solicitante_id": solicitante["id"],
                 "solicitante_papel": solicitante["papel"], "prazo": iso(agora + PRAZO_OPERACAO), **pol})
         return self.visao_operacional(id_op)
@@ -341,8 +351,22 @@ class Servico:
         return self.visao_operacional(id_op)
 
     # ---------- visões ----------
-    def visao_operacional(self, id_op) -> dict:
+    @staticmethod
+    def _autorizar_leitura(op: Operacao, usuario: dict, auditoria: bool = False):
+        """Corregedor lê tudo. Na visão operacional, usuários da serventia titular; na auditoria, só o
+        oficial da titular. Operações piso-v1 não registram a serventia: só oficial ou corregedor."""
+        if usuario["papel"] == "corregedor":
+            return
+        if (auditoria or op.serventia_titular is None) and usuario["papel"] != "oficial":
+            raise Proibido()
+        if op.serventia_titular is not None and usuario.get("serventia") != op.serventia_titular:
+            raise Proibido()
+
+    def visao_operacional(self, id_op, usuario: dict | None = None) -> dict:
+        """Sem usuário: chamada interna (resposta de criar, decidir, executar), sem checagem de acesso."""
         op = self._operacao(id_op)
+        if usuario is not None:
+            self._autorizar_leitura(op, usuario)
         conteudo = self._conteudo(id_op)
         alvo = self.executor.estado_alvo(self.conn, conteudo["matricula"])
         return {"id_operacao": id_op, "estado": op.state, "tipo_operacao": op.tipo_operacao,
@@ -356,11 +380,12 @@ class Servico:
                 "justificativa_quorum": op.regras_acionadas, "papeis_permitidos": op.papeis_permitidos,
                 "prazo": op.prazo, "tentativas_bloqueadas": len(op.bloqueios)}
 
-    def visao_auditoria(self, id_op) -> dict:
+    def visao_auditoria(self, id_op, usuario: dict) -> dict:
         eventos = self.ledger.eventos(self.conn, id_op)
         if not eventos:
             raise NaoEncontrado(id_op)
         op = Operacao.reconstruir(id_op, eventos)
+        self._autorizar_leitura(op, usuario, auditoria=True)
         return {"id_operacao": id_op, "estado_reconstruido": op.state,
                 "versoes_do_conteudo": op.historico_hashes, "eventos": eventos}
 

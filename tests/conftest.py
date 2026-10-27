@@ -47,8 +47,12 @@ class Ambiente:
         self.conn = db.conectar(DSN_APP)
         carregar(self.conn, FonteSnapshot(RAIZ / "dados" / "snapshot_exemplo.json"))
         self.relogio = Relogio()
-        self.servico = Servico(self.conn, cripto.gerar_chave(), ExecutorLocal(), relogio=self.relogio)
-        self.http = TestClient(criar_app(self.servico, SEGREDO))
+        self.chave_hmac = os.urandom(32)
+        self.servico = Servico(self.conn, cripto.gerar_chave(), ExecutorLocal(), chave_hmac=self.chave_hmac,
+                               relogio=self.relogio)
+        app = self.app = criar_app(self.servico, SEGREDO)
+        self.http = TestClient(app, headers=self.token("ana", "oficial"))   # padrão: oficial da titular
+        self.anonimo = TestClient(app)
         self.chaves = {uid: cripto.gerar_chave() for uid in APROVADORES}
         bootstrap(self.conn, self.servico.ledger, [
             AprovadorEntrada(id=uid, nome=uid.title(), papel=papel, serventia=serventia,

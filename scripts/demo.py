@@ -47,7 +47,7 @@ def main():
     db.aplicar_esquema(DSN_ADMIN, recriar=True)
     conn = db.conectar(DSN)
     carregar(conn, FonteSnapshot(RAIZ / "dados" / "snapshot_exemplo.json"))
-    servico = Servico(conn, cripto.gerar_chave(), ExecutorLocal())
+    servico = Servico(conn, cripto.gerar_chave(), ExecutorLocal(), chave_hmac=os.urandom(32))
     http = TestClient(criar_app(servico, SEGREDO))
     tok = lambda u, p: {"Authorization": f"Bearer {emitir_token(u, p, SEGREDO)}"}  # noqa: E731
     chaves = {}
