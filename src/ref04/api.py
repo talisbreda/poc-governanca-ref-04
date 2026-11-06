@@ -1,6 +1,7 @@
 """API HTTP do gateway de governança (FastAPI)."""
 import logging
 import os
+from contextlib import asynccontextmanager
 
 import jwt
 from fastapi import Depends, FastAPI, Header, HTTPException
@@ -10,7 +11,7 @@ from . import checkpoints, cripto, db
 from .executores import ExecutorLocal
 from .ia.modelo import ModeloRisco
 from .modelos import CadastroEntrada, DecisaoEntrada, SolicitacaoEntrada
-from .servico import Bloqueio, NaoEncontrado, Proibido, Servico
+from .servico import AgendadorCheckpoints, Bloqueio, NaoEncontrado, Proibido, Servico
 from .verificador import verificar_cadeia
 
 log = logging.getLogger(__name__)
@@ -31,9 +32,20 @@ def usuario_do_token(token: str, segredo: str) -> dict:
     return {"id": claims["sub"], "papel": claims["papel"], "serventia": claims.get("serventia")}
 
 
-def criar_app(servico: Servico, segredo_jwt: str) -> FastAPI:
+def criar_app(servico: Servico, segredo_jwt: str, agendador: AgendadorCheckpoints | None = None) -> FastAPI:
+    @asynccontextmanager
+    async def ciclo(_app):
+        if agendador is not None:
+            agendador.iniciar()
+        try:
+            yield
+        finally:
+            if agendador is not None:
+                agendador.parar()
+
     app = FastAPI(title="REF-04 Gateway de Governança",
-                  description="Aprovação múltipla vinculada ao conteúdo e ledger de evidências verificável.")
+                  description="Aprovação múltipla vinculada ao conteúdo e ledger de evidências verificável.",
+                  lifespan=ciclo)
 
     def usuario(authorization: str | None = Header(None)) -> dict:
         if not authorization:
@@ -113,6 +125,19 @@ def criar_app(servico: Servico, segredo_jwt: str) -> FastAPI:
     return app
 
 
+def _intervalo_checkpoint() -> int:
+    bruto = os.environ.get("REF04_INTERVALO_CHECKPOINT", "300")
+    try:
+        valor = int(bruto)
+    except ValueError:
+        log.warning("REF04_INTERVALO_CHECKPOINT inválido (%r): usando 300 segundos", bruto)
+        return 300
+    if valor < 0:
+        log.warning("REF04_INTERVALO_CHECKPOINT negativo (%s): usando 300 segundos", valor)
+        return 300
+    return valor
+
+
 def criar_app_env() -> FastAPI:
     """Fábrica usada pelo uvicorn: uvicorn ref04.api:criar_app_env --factory"""
     conn = db.conectar(os.environ["REF04_DSN"])
@@ -125,6 +150,14 @@ def criar_app_env() -> FastAPI:
     if chave_modelo is None:
         log.warning("chave pública do modelo ausente em %s: o serviço sobe com o piso", caminho_modelo_pub)
     modelo = ModeloRisco.carregar(os.environ.get("REF04_MODELO", "modelos"), chave_modelo)
+    audiencia = os.environ.get("REF04_AUDIENCIA", "ref04-gateway")
     servico = Servico(conn, chave, ExecutorLocal(), chave_hmac=chave_hmac, repositorio_checkpoints=repositorio,
-                      modelo_risco=modelo, audiencia=os.environ.get("REF04_AUDIENCIA", "ref04-gateway"))
-    return criar_app(servico, os.environ["REF04_JWT_SECRET"])
+                      modelo_risco=modelo, audiencia=audiencia)
+    agendador = None
+    intervalo = _intervalo_checkpoint()
+    if intervalo > 0:
+        conn_checkpoints = db.conectar(os.environ["REF04_DSN"])
+        servico_checkpoints = Servico(conn_checkpoints, chave, ExecutorLocal(), chave_hmac=chave_hmac,
+                                      repositorio_checkpoints=repositorio, audiencia=audiencia)
+        agendador = AgendadorCheckpoints(servico_checkpoints, intervalo, fechar=conn_checkpoints.close)
+    return criar_app(servico, os.environ["REF04_JWT_SECRET"], agendador)

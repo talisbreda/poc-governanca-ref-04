@@ -21,6 +21,7 @@ services:
       REF04_MODELO: ${REF04_MODELO_ATIVO:-modelos}
       # Chave pública que valida a assinatura dos metadados do modelo. A privada fica fora do container.
       REF04_CHAVE_MODELO: ${REF04_CHAVE_MODELO:-chaves/modelo.pub}
+      REF04_INTERVALO_CHECKPOINT: ${REF04_INTERVALO_CHECKPOINT:-300}
     depends_on:
       db:
         condition: service_healthy

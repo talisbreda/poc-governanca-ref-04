@@ -5,6 +5,7 @@ head do RFC 6962). Guardado fora do banco, ele permite ao verificador detectar a
 últimos eventos (truncamento), que a hash chain sozinha não denuncia.
 """
 import json
+import threading
 from pathlib import Path
 
 from . import merkle
@@ -47,17 +48,30 @@ class Repositorio:
 
     def __init__(self, diretorio):
         self.caminho = Path(diretorio) / ARQUIVO
+        self._trava = threading.RLock()   # serializa o agendador periódico e o checkpoint de término
 
     def gravar(self, cp: dict) -> None:
-        self.caminho.parent.mkdir(parents=True, exist_ok=True)
-        with self.caminho.open("a", encoding="utf-8") as f:
-            f.write(json.dumps(cp, ensure_ascii=False) + "\n")
+        with self._trava:
+            self.caminho.parent.mkdir(parents=True, exist_ok=True)
+            with self.caminho.open("a", encoding="utf-8") as f:
+                f.write(json.dumps(cp, ensure_ascii=False) + "\n")
+
+    def gravar_se_novo(self, cp: dict) -> bool:
+        """Grava só se o último checkpoint tiver tamanho ou raiz diferente."""
+        with self._trava:
+            ultimo = self.ultimo()
+            if ultimo is not None and (ultimo["tamanho"], ultimo["raiz"]) == (cp["tamanho"], cp["raiz"]):
+                return False
+            self.gravar(cp)
+            return True
 
     def listar(self) -> list[dict]:
-        if not self.caminho.exists():
-            return []
-        return [json.loads(linha) for linha in self.caminho.read_text(encoding="utf-8").splitlines() if linha.strip()]
+        with self._trava:
+            if not self.caminho.exists():
+                return []
+            return [json.loads(linha) for linha in self.caminho.read_text(encoding="utf-8").splitlines() if linha.strip()]
 
     def ultimo(self) -> dict | None:
-        cps = self.listar()
-        return cps[-1] if cps else None
+        with self._trava:
+            cps = self.listar()
+            return cps[-1] if cps else None

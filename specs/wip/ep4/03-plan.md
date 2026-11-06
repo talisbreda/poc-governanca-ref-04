@@ -67,23 +67,23 @@ Cada seção `###` é um commit (Conventional Commits em inglês, imperativo, pr
 
 ### S3. Checkpoint periódico
 
-- [ ] TASK-14: Adicionar `Repositorio.gravar_se_novo` em `src/ref04/checkpoints.py`
+- [x] TASK-14: Adicionar `Repositorio.gravar_se_novo` em `src/ref04/checkpoints.py`
   - Spec ref: AC-46, D6
   - Done quando: checkpoint com mesmo `tamanho` e mesma `raiz` não é gravado; com tamanho novo, é
 
-- [ ] TASK-15: Adicionar `Servico.emitir_checkpoint_se_necessario` e `AgendadorCheckpoints` com `threading.Event`, conexão própria e parada limpa
+- [x] TASK-15: Adicionar `Servico.emitir_checkpoint_se_necessario` e `AgendadorCheckpoints` com `threading.Event`, conexão própria e parada limpa
   - Spec ref: AC-46, D6
   - Done quando: emissão ocorre só quando o intervalo passou e o ledger mudou; `0` desliga; falha vai para o log sem encerrar a thread
 
-- [ ] TASK-16: Integrar o agendador ao `lifespan` de `criar_app` e criar a conexão dedicada em `criar_app_env`; ler `REF04_INTERVALO_CHECKPOINT`
+- [x] TASK-16: Integrar o agendador ao `lifespan` de `criar_app` e criar a conexão dedicada em `criar_app_env`; ler `REF04_INTERVALO_CHECKPOINT`
   - Spec ref: AC-46, D6
   - Done quando: `criar_app` sem agendador não cria thread; `criar_app_env` inicia e encerra o agendador; valor inválido usa 300 com aviso
 
-- [ ] TASK-17: Adicionar os seis testes de checkpoint periódico e atualizar `.env.example` e `README.md`
+- [x] TASK-17: Adicionar os seis testes de checkpoint periódico e atualizar `.env.example` e `README.md`
   - Spec ref: AC-46, D6
   - Done quando: testes de emissão, não emissão, zero, duplicata, falha e shutdown passam; documentação cita a variável
 
-- [ ] TASK-18: Commit `[ep4] add periodic checkpoint`
+- [x] TASK-18: Commit `[ep4] add periodic checkpoint`
   - Spec ref: AC-46
   - Done quando: `git log` mostra o commit; suíte completa passa
 

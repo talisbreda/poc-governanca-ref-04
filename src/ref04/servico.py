@@ -3,6 +3,7 @@ import copy
 import hashlib
 import hmac
 import logging
+import threading
 import uuid
 from datetime import timedelta, timezone
 
@@ -104,6 +105,23 @@ class Servico:
         cp = checkpoints.emitir(self.ledger.eventos(self.conn), self.chave_servico, self.relogio())
         self.repositorio_checkpoints.gravar(cp)
         return cp
+
+    def emitir_checkpoint_se_necessario(self, intervalo_s: int) -> dict | None:
+        """Emite só se o ledger mudou e o intervalo desde o último checkpoint passou."""
+        if self.repositorio_checkpoints is None or intervalo_s <= 0:
+            return None
+        eventos = self.ledger.eventos(self.conn)
+        if not eventos:
+            return None
+        ultimo = self.repositorio_checkpoints.ultimo()
+        agora = self.relogio()
+        if ultimo is not None:
+            if ultimo["tamanho"] == len(eventos):
+                return None
+            if agora - de_iso(ultimo["emitido_em"]) < timedelta(seconds=intervalo_s):
+                return None
+        cp = checkpoints.emitir(eventos, self.chave_servico, agora)
+        return cp if self.repositorio_checkpoints.gravar_se_novo(cp) else None
 
     def _checkpoint_ao_terminar(self, id_operacao):
         """Emitido depois do commit do término. Uma falha aqui não desfaz a operação já registrada."""
@@ -460,3 +478,39 @@ class Servico:
 
     def exportar_ledger(self) -> list[dict]:
         return self.ledger.eventos(self.conn)
+
+
+class AgendadorCheckpoints:
+    """Thread de fundo que emite checkpoints periódicos enquanto o serviço está no ar.
+
+    Recebe um Servico com conexão própria, porque a conexão psycopg não é segura para uso
+    simultâneo entre threads. O callback opcional `fechar` encerra essa conexão no shutdown.
+    """
+
+    def __init__(self, servico: Servico, intervalo_s: int, fechar=None):
+        self.servico = servico
+        self.intervalo_s = intervalo_s
+        self._fechar = fechar
+        self._parar = threading.Event()
+        self._thread: threading.Thread | None = None
+
+    def iniciar(self) -> None:
+        if self.intervalo_s <= 0 or self._thread is not None:
+            return
+        self._thread = threading.Thread(target=self._laco, name="checkpoints", daemon=True)
+        self._thread.start()
+
+    def _laco(self) -> None:
+        while not self._parar.wait(self.intervalo_s):
+            try:
+                self.servico.emitir_checkpoint_se_necessario(self.intervalo_s)
+            except Exception:
+                log.exception("falha no checkpoint periódico")
+
+    def parar(self) -> None:
+        self._parar.set()
+        if self._thread is not None:
+            self._thread.join(timeout=5)
+        if self._fechar is not None:
+            self._fechar()
+            self._fechar = None

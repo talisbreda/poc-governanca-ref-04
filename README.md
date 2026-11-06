@@ -41,16 +41,22 @@ python3 -m venv .venv && .venv/bin/pip install -e ".[teste]"
 Documentação interativa em http://localhost:8000/docs. Para o roteiro completo, com bootstrap,
 aprovações, cadastro governado, checkpoints e IA, ver [docs/guia-da-demo.md](docs/guia-da-demo.md).
 
+O serviço emite checkpoints periódicos a cada 300 segundos por padrão. Defina
+`REF04_INTERVALO_CHECKPOINT=0` para desligar a emissão por tempo.
+
 ### Testes, demonstração, IA e métricas
 
 ```bash
 docker compose exec db createdb -U postgres ref04_test
-.venv/bin/python -m pytest -q                       # 177 testes
+.venv/bin/python -m pytest -q                       # 178 testes
+.venv/bin/python scripts/preparar_modelo.py --n 10000 --seed 42   # modelo assinado, chaves e evidências
 .venv/bin/python scripts/demo.py                    # demo automática (banco ref04_demo)
-.venv/bin/python -m ref04.ia.gerador --seed 42 --n 5000 --saida dados/solicitacoes_42.jsonl
-.venv/bin/python -m ref04.ia.treinar --dados dados/solicitacoes_42.jsonl   # modelos/ e evidencias/
 .venv/bin/python scripts/metricas.py                # evidencias/metricas_ep3.*
 ```
+
+O modelo preparado por `scripts/preparar_modelo.py` é o mesmo usado pela demo e pelo relatório. A
+chave privada fica em `chaves_modelo/` e a pública em `chaves/modelo.pub`. Treinar direto com
+`ref04.ia.treinar` grava metadados sem assinatura, que o serviço recusa de propósito.
 
 ### Verificação independente
 
