@@ -125,15 +125,16 @@ Cada seção `###` é um commit (Conventional Commits em inglês, imperativo, pr
 
 ### S6. RIA02
 
-- [ ] TASK-27: Implementar `scripts/ria02.py` com linha de base, quatro cenários, métricas, deltas e tratamento de divisão por zero
+- [x] TASK-27: Implementar `scripts/ria02.py` com linha de base, quatro cenários, métricas, deltas e tratamento de divisão por zero
   - Spec ref: AC-38, AC-39, AC-40, D3
   - Done quando: cada cenário tem taxa de elevação, nível final médio, casos afetados, elevações perdidas e violações do piso; `violacoes_piso` é 0
 
 - [ ] TASK-28: Gerar `evidencias/ria02.json`, `.md` e o gráfico SVG
   - Spec ref: AC-39, D3
   - Done quando: os três arquivos são reproduzíveis por seed e o Markdown explica que o rótulo é sintético
+  - Bloqueio: depende de `python scripts/preparar_modelo.py --n 10000 --seed 42`; smoke com 600 solicitações em `/tmp` teve 0 violações do piso
 
-- [ ] TASK-29: Adicionar `tests/test_ria02.py` para transformações, métricas e zero-divisão
+- [x] TASK-29: Adicionar `tests/test_ria02.py` para transformações, métricas e zero-divisão
   - Spec ref: AC-38, D3
   - Done quando: os testes não dependem do modelo treinado e cobrem os quatro cenários
 
