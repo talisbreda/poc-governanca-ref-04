@@ -89,19 +89,19 @@ Cada seção `###` é um commit (Conventional Commits em inglês, imperativo, pr
 
 ### S4. Testes de falha
 
-- [ ] TASK-19: Criar `tests/test_falhas.py` com os cenários de integridade F-01 a F-10
+- [x] TASK-19: Criar `tests/test_falhas.py` com os cenários de integridade F-01 a F-10
   - Spec ref: AC-36, D2
   - Done quando: adulteração de conteúdo, alvo, ledger, truncamento, checkpoint e prova produzem o resultado esperado; nenhum teste desliga trigger do banco
 
-- [ ] TASK-20: Adicionar os cenários de operação F-11 a F-16, com duas conexões no teste de concorrência
+- [x] TASK-20: Adicionar os cenários de operação F-11 a F-16, com duas conexões no teste de concorrência
   - Spec ref: AC-36, D2
   - Done quando: concorrência produz uma execução e um bloqueio; aprovador desativado, aprovação expirada, corregedor ausente e operação expirada bloqueiam com o motivo correto
 
-- [ ] TASK-21: Adicionar os cenários de modelo F-17 a F-21
+- [x] TASK-21: Adicionar os cenários de modelo F-17 a F-21
   - Spec ref: AC-36, D2
   - Done quando: modelo ausente, `sha256` divergente, metadados adulterados, sem assinatura e sem chave pública devolvem `None` e o serviço aplica só o piso
 
-- [ ] TASK-22: Commit `[ep4] add failure tests`
+- [x] TASK-22: Commit `[ep4] add failure tests`
   - Spec ref: AC-36
   - Done quando: `git log` mostra o commit; `pytest tests/test_falhas.py -q` passa isolado e na suíte completa
 
