@@ -144,21 +144,22 @@ Cada seção `###` é um commit (Conventional Commits em inglês, imperativo, pr
 
 ### S7. RIA03
 
-- [ ] TASK-31: Estender `treinar.avaliar` com taxa de elevação, precisão e recall das elevações, distribuição dos níveis finais e custo em aprovações
+- [x] TASK-31: Estender `treinar.avaliar` com taxa de elevação, precisão e recall das elevações, distribuição dos níveis finais e custo em aprovações
   - Spec ref: AC-41, AC-42, D4
   - Done quando: os campos novos aparecem no JSON e `violacoes_do_piso` continua 0
 
-- [ ] TASK-32: Estender `relatorio_md` com as novas métricas e a leitura do custo extra
+- [x] TASK-32: Estender `relatorio_md` com as novas métricas e a leitura do custo extra
   - Spec ref: AC-42, D4
   - Done quando: `evidencias/ia_avaliacao.md` mostra piso, `max(piso, IA)` e a diferença de aprovações
 
-- [ ] TASK-33: Atualizar `tests/test_ia.py` para os novos campos e para o custo em aprovações
+- [x] TASK-33: Atualizar `tests/test_ia.py` para os novos campos e para o custo em aprovações
   - Spec ref: AC-41, AC-42, D4
   - Done quando: testes cobrem precision, recall, distribuição e custo, inclusive denominador zero
 
 - [ ] TASK-34: Commit `[ep4] complete ria03`
   - Spec ref: AC-41, AC-42
   - Done quando: `git log` mostra o commit; evidência gerada com o modelo completo
+  - Bloqueio: a evidência oficial depende de `python scripts/preparar_modelo.py --n 10000 --seed 42`; smoke com 600 solicitações confirmou as métricas
 
 ### S8. Visualização do RF07
 

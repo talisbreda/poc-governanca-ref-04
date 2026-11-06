@@ -22,6 +22,7 @@ from sklearn.metrics import confusion_matrix, f1_score
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 
+from .. import politica
 from ..canonico import canonico
 from ..cripto import assinar
 from .atributos import NOMES, vetor
@@ -83,6 +84,10 @@ def treinar(treino: list[dict], validacao: list[dict], tipo: str = "lr", seed: i
     return candidatos[escolhido][1], escolhido, {m: round(b, 4) for m, (b, _) in candidatos.items()}
 
 
+def _razao(numerador: int, denominador: int) -> float:
+    return float(numerador) / float(denominador) if denominador else 0.0
+
+
 def avaliar(modelo, holdout: list[dict]) -> dict:
     X, y, piso = matriz(holdout)
     P = modelo.predict_proba(X)
@@ -90,6 +95,11 @@ def avaliar(modelo, holdout: list[dict]) -> dict:
     final = np.maximum(piso, sugestao)
     ece, faixas = ece_top_label(y, P)
     elevou, precisava = final > piso, y > piso
+    elevacoes = {"necessarias": int(precisava.sum()), "corretas": int((elevou & precisava).sum()),
+                 "indevidas": int((elevou & ~precisava).sum()), "omitidas": int((~elevou & precisava).sum())}
+    aprovacoes_piso = np.array([len(politica.vagas_do_nivel(int(n))) for n in piso])
+    aprovacoes_final = np.array([len(politica.vagas_do_nivel(int(n))) for n in final])
+    extras = aprovacoes_final - aprovacoes_piso
     return {
         "n_holdout": int(len(y)),
         "f1_por_classe": {str(c): round(float(f), 4) for c, f in zip(CLASSES, f1_score(y, sugestao, labels=CLASSES,
@@ -102,8 +112,15 @@ def avaliar(modelo, holdout: list[dict]) -> dict:
                             confusion_matrix(y, sugestao, labels=CLASSES).tolist()},
         "acuracia_piso": round(float(np.mean(piso == y)), 4),
         "acuracia_final": round(float(np.mean(final == y)), 4),
-        "elevacoes": {"necessarias": int(precisava.sum()), "corretas": int((elevou & precisava).sum()),
-                      "indevidas": int((elevou & ~precisava).sum()), "omitidas": int((~elevou & precisava).sum())},
+        "elevacoes": elevacoes,
+        "taxa_elevacao": round(float(elevou.mean()), 4),
+        "precisao_elevacoes": round(_razao(elevacoes["corretas"], elevacoes["corretas"] + elevacoes["indevidas"]), 4),
+        "recall_elevacoes": round(_razao(elevacoes["corretas"], elevacoes["necessarias"]), 4),
+        "niveis_finais": {str(c): int((final == c).sum()) for c in CLASSES},
+        "custo_aprovacoes": {"piso_medio": round(float(aprovacoes_piso.mean()), 4),
+                             "final_medio": round(float(aprovacoes_final.mean()), 4),
+                             "extras_medio": round(float(extras.mean()), 4),
+                             "extras_total": int(extras.sum())},
         "violacoes_do_piso": int(np.sum(final < piso)),
     }
 
@@ -162,9 +179,20 @@ def relatorio_md(r: dict) -> str:
     linhas += [f"| F1 macro | {r['f1_macro']} |", f"| Brier (multiclasse) | {r['brier']} |",
                f"| ECE (10 faixas) | {r['ece']} |", f"| Acurácia do piso sozinho | {r['acuracia_piso']} |",
                f"| Acurácia de max(piso, IA) | {r['acuracia_final']} |",
+               f"| Taxa de elevação | {r['taxa_elevacao']:.1%} |",
+               f"| Precisão das elevações | {r['precisao_elevacoes']:.1%} |",
+               f"| Recall das elevações | {r['recall_elevacoes']:.1%} |",
                f"| Violações do piso | {r['violacoes_do_piso']} |", "",
                f"Elevações: {e['necessarias']} necessárias; {e['corretas']} corretas, {e['indevidas']} indevidas, "
                f"{e['omitidas']} omitidas.", "",
+               f"Distribuição dos níveis finais: {r['niveis_finais']['1']} nível 1, "
+               f"{r['niveis_finais']['2']} nível 2, {r['niveis_finais']['3']} nível 3.", "",
+               f"Custo em aprovações: piso médio {r['custo_aprovacoes']['piso_medio']:.2f}, "
+               f"max(piso, IA) médio {r['custo_aprovacoes']['final_medio']:.2f}, "
+               f"extras por solicitação {r['custo_aprovacoes']['extras_medio']:.2f}, "
+               f"extras no holdout {r['custo_aprovacoes']['extras_total']}.", "",
+               "A IA só eleva o nível, então o custo extra em aprovações é o preço de reduzir risco, "
+               "não um efeito colateral.", "",
                f"Brier na validação por método de calibração: {r['brier_validacao']}.", "",
                "Matriz de confusão (linhas: rótulo; colunas: sugestão; níveis 1, 2, 3):", ""]
     linhas += ["    " + "  ".join(f"{v:5d}" for v in linha) for linha in r["matriz_confusao"]["linhas_rotulo_colunas_sugestao"]]

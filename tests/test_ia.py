@@ -93,6 +93,49 @@ def test_deve_ter_ece_zero_quando_a_confianca_coincide_com_a_acuracia():
     assert ece == pytest.approx(0) and faixas[0]["acuracia"] == 0.75
 
 
+class _ProbabilidadesFixas:
+    """Modelo de teste com probabilidades por amostra, para exercitar as métricas do holdout."""
+
+    def __init__(self, P):
+        self.P = np.array(P)
+
+    def predict_proba(self, X):
+        return self.P
+
+
+def _holdout(pisos, rotulos):
+    return [{"tipo_operacao": "retificacao", "campos": ["registrado.nome"], "nivel_piso": p,
+             "nivel_rotulo": r, "papel_solicitante": "escrevente", "hora": 10, "volume_24h": 1,
+             "rejeicoes_30d": 0, "conflitos": 0} for p, r in zip(pisos, rotulos)]
+
+
+def test_deve_medir_elevacoes_e_custo_em_aprovacoes_quando_avalia_o_holdout():
+    modelo = _ProbabilidadesFixas([[0.1, 0.8, 0.1], [0.8, 0.1, 0.1], [0.1, 0.1, 0.8],
+                                   [0.8, 0.1, 0.1], [0.1, 0.8, 0.1], [0.8, 0.1, 0.1]])
+    holdout = _holdout([1, 1, 2, 3, 1, 2], [1, 2, 3, 3, 3, 2])
+
+    r = treinar.avaliar(modelo, holdout)
+
+    assert r["taxa_elevacao"] == 0.5
+    assert r["precisao_elevacoes"] == 0.6667 and r["recall_elevacoes"] == 0.6667
+    assert r["elevacoes"] == {"necessarias": 3, "corretas": 2, "indevidas": 1, "omitidas": 1}
+    assert r["niveis_finais"] == {"1": 1, "2": 3, "3": 2}
+    assert r["custo_aprovacoes"] == {"piso_medio": 1.6667, "final_medio": 2.1667,
+                                     "extras_medio": 0.5, "extras_total": 3}
+    assert r["violacoes_do_piso"] == 0
+
+
+def test_deve_usar_zero_nas_razoes_quando_nao_ha_elevacao_necessaria():
+    modelo = _ProbabilidadesFixas([[0.8, 0.1, 0.1], [0.1, 0.8, 0.1], [0.1, 0.1, 0.8], [0.8, 0.1, 0.1]])
+    holdout = _holdout([1, 2, 3, 3], [1, 2, 3, 3])
+
+    r = treinar.avaliar(modelo, holdout)
+
+    assert r["taxa_elevacao"] == 0 and r["precisao_elevacoes"] == 0 and r["recall_elevacoes"] == 0
+    assert r["elevacoes"] == {"necessarias": 0, "corretas": 0, "indevidas": 0, "omitidas": 0}
+    assert r["custo_aprovacoes"]["extras_total"] == 0 and r["violacoes_do_piso"] == 0
+
+
 def test_deve_gerar_modelo_metadados_e_relatorio_quando_o_treino_roda(atos, tmp_path):
     dados = tmp_path / "solicitacoes.jsonl"
     gerador.gravar(gerador.gerar(3, 600, atos), dados)
@@ -106,6 +149,9 @@ def test_deve_gerar_modelo_metadados_e_relatorio_quando_o_treino_roda(atos, tmp_
     assert meta["assinatura"] and ModeloRisco.carregar(tmp_path / "modelos", cripto.publica_b64(chave)) is not None
     assert set(r["f1_por_classe"]) == {"1", "2", "3"} and 0 <= r["ece"] <= 1 and 0 <= r["brier"] <= 2
     assert r["violacoes_do_piso"] == 0 and r["seed_dados"] == "3"
+    assert set(r["niveis_finais"]) == {"1", "2", "3"} and 0 <= r["taxa_elevacao"] <= 1
+    assert r["custo_aprovacoes"]["extras_total"] >= 0 and r["custo_aprovacoes"]["piso_medio"] >= 1
+    assert "Custo em aprovações" in (tmp_path / "evidencias" / "ia_avaliacao.md").read_text(encoding="utf-8")
     assert "F1 macro" in (tmp_path / "evidencias" / "ia_avaliacao.md").read_text(encoding="utf-8")
     assert (tmp_path / "evidencias" / "ia_confiabilidade.svg").read_text(encoding="utf-8").startswith("<svg")
 
