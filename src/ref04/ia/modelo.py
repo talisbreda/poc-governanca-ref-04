@@ -1,7 +1,8 @@
 """Classificador de risco em uso pelo serviço.
 
-O modelo só é carregado se o sha256 do arquivo conferir com `metadados.json` (o joblib usa pickle,
-que executa código ao carregar). Sem modelo válido, o serviço usa só o piso.
+O modelo só é carregado se a assinatura dos metadados conferir com a chave pública configurada e se
+o sha256 do arquivo conferir com os metadados (o joblib usa pickle, que executa código ao carregar).
+Sem modelo válido, o serviço usa só o piso.
 A sugestão vai para o ledger, cujo JSON canônico proíbe ponto flutuante: probabilidades e
 contribuições são gravadas como texto com quatro casas.
 """
@@ -13,6 +14,8 @@ from pathlib import Path
 import joblib
 import numpy as np
 
+from ..canonico import canonico
+from ..cripto import verificar
 from .atributos import NOMES, vetor
 
 log = logging.getLogger(__name__)
@@ -20,6 +23,11 @@ log = logging.getLogger(__name__)
 
 def _texto(valor: float) -> str:
     return f"{valor:.4f}"
+
+
+def corpo_metadados(metadados: dict) -> dict:
+    """Campos cobertos pela assinatura dos metadados."""
+    return {k: v for k, v in metadados.items() if k != "assinatura"}
 
 
 class ModeloRisco:
@@ -32,13 +40,24 @@ class ModeloRisco:
         return self.metadados["sha256"][:16]
 
     @classmethod
-    def carregar(cls, diretorio) -> "ModeloRisco | None":
+    def carregar(cls, diretorio, chave_publica_b64: str | None = None) -> "ModeloRisco | None":
         diretorio = Path(diretorio)
         arquivo, meta = diretorio / "modelo.joblib", diretorio / "metadados.json"
         if not (arquivo.exists() and meta.exists()):
             log.warning("modelo de risco ausente em %s: só o piso será aplicado", diretorio)
             return None
+        if not chave_publica_b64:
+            log.warning("chave pública do modelo ausente: modelo recusado, só o piso")
+            return None
         metadados = json.loads(meta.read_text(encoding="utf-8"))
+        try:
+            assinatura_valida = verificar(chave_publica_b64, canonico(corpo_metadados(metadados)),
+                                          metadados.get("assinatura") or "")
+        except (ValueError, TypeError):
+            assinatura_valida = False
+        if not assinatura_valida:
+            log.warning("assinatura dos metadados em %s inválida: modelo recusado, só o piso", diretorio)
+            return None
         if hashlib.sha256(arquivo.read_bytes()).hexdigest() != metadados.get("sha256"):
             log.warning("sha256 do modelo em %s não confere com os metadados: modelo recusado, só o piso", diretorio)
             return None
@@ -51,8 +70,8 @@ class ModeloRisco:
         exp = self.metadados.get("explicacao")
         if not exp:
             return []
-        z = (x - np.array(exp["media"])) / np.array(exp["escala"])
-        contribuicoes = np.array(exp["coeficientes"])[indice_classe] * z
+        z = (x - np.asarray(exp["media"], dtype=float)) / np.asarray(exp["escala"], dtype=float)
+        contribuicoes = np.asarray(exp["coeficientes"], dtype=float)[indice_classe] * z
         a_favor = [i for i in np.argsort(-contribuicoes) if contribuicoes[i] > 0][:3]   # só o que puxou para a classe
         return [{"atributo": NOMES[i], "contribuicao": _texto(float(contribuicoes[i]))} for i in a_favor]
 

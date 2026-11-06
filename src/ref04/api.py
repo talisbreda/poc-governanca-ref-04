@@ -1,4 +1,5 @@
 """API HTTP do gateway de governança (FastAPI)."""
+import logging
 import os
 
 import jwt
@@ -11,6 +12,8 @@ from .ia.modelo import ModeloRisco
 from .modelos import CadastroEntrada, DecisaoEntrada, SolicitacaoEntrada
 from .servico import Bloqueio, NaoEncontrado, Proibido, Servico
 from .verificador import verificar_cadeia
+
+log = logging.getLogger(__name__)
 
 
 def emitir_token(usuario: str, papel: str, segredo: str, serventia: str | None = None) -> str:
@@ -116,7 +119,12 @@ def criar_app_env() -> FastAPI:
     chave = cripto.carregar_ou_criar(os.environ.get("REF04_CHAVE_SERVICO", "chaves/servico.key"))
     chave_hmac = cripto.carregar_ou_criar_segredo(os.environ.get("REF04_CHAVE_HMAC", "chaves/hmac.key"))
     repositorio = checkpoints.Repositorio(os.environ.get("REF04_DIR_CHECKPOINTS", "checkpoints"))
-    modelo = ModeloRisco.carregar(os.environ.get("REF04_MODELO", "modelos"))
+    caminho_modelo_pub = os.environ.get("REF04_CHAVE_MODELO", "chaves/modelo.pub")
+    chave_modelo = (cripto.carregar_publica_b64(caminho_modelo_pub)
+                    if os.path.exists(caminho_modelo_pub) else None)
+    if chave_modelo is None:
+        log.warning("chave pública do modelo ausente em %s: o serviço sobe com o piso", caminho_modelo_pub)
+    modelo = ModeloRisco.carregar(os.environ.get("REF04_MODELO", "modelos"), chave_modelo)
     servico = Servico(conn, chave, ExecutorLocal(), chave_hmac=chave_hmac, repositorio_checkpoints=repositorio,
                       modelo_risco=modelo, audiencia=os.environ.get("REF04_AUDIENCIA", "ref04-gateway"))
     return criar_app(servico, os.environ["REF04_JWT_SECRET"])

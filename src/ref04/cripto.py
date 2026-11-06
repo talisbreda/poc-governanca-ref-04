@@ -26,6 +26,21 @@ def carregar_privada(caminho) -> Ed25519PrivateKey:
     return serialization.load_pem_private_key(Path(caminho).read_bytes(), password=None)
 
 
+def salvar_publica(chave, caminho) -> None:
+    """Grava a chave pública em PEM (SubjectPublicKeyInfo), para ser montada no serviço."""
+    caminho = Path(caminho)
+    caminho.parent.mkdir(parents=True, exist_ok=True)
+    if isinstance(chave, Ed25519PrivateKey):
+        chave = chave.public_key()
+    pem = chave.public_bytes(serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo)
+    caminho.write_bytes(pem)
+
+
+def carregar_publica_b64(caminho) -> str:
+    publica = serialization.load_pem_public_key(Path(caminho).read_bytes())
+    return publica_b64(publica)
+
+
 def carregar_ou_criar(caminho) -> Ed25519PrivateKey:
     if Path(caminho).exists():
         return carregar_privada(caminho)

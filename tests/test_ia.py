@@ -6,6 +6,7 @@ import logging
 import numpy as np
 import pytest
 
+from ref04 import cripto
 from ref04.fontes import FonteSnapshot
 from ref04.ia import atributos, gerador, treinar
 from ref04.ia.modelo import ModeloRisco
@@ -95,16 +96,34 @@ def test_deve_ter_ece_zero_quando_a_confianca_coincide_com_a_acuracia():
 def test_deve_gerar_modelo_metadados_e_relatorio_quando_o_treino_roda(atos, tmp_path):
     dados = tmp_path / "solicitacoes.jsonl"
     gerador.gravar(gerador.gerar(3, 600, atos), dados)
+    chave = cripto.gerar_chave()
 
-    r = treinar.executar(dados, tmp_path / "modelos", tmp_path / "evidencias")
+    r = treinar.executar(dados, tmp_path / "modelos", tmp_path / "evidencias", chave_assinatura=chave)
 
     meta = json.loads((tmp_path / "modelos" / "metadados.json").read_text(encoding="utf-8"))
     assert meta["sha256"] == hashlib.sha256((tmp_path / "modelos" / "modelo.joblib").read_bytes()).hexdigest()
     assert meta["atributos"] == atributos.NOMES and len(meta["explicacao"]["coeficientes"]) == 3
+    assert meta["assinatura"] and ModeloRisco.carregar(tmp_path / "modelos", cripto.publica_b64(chave)) is not None
     assert set(r["f1_por_classe"]) == {"1", "2", "3"} and 0 <= r["ece"] <= 1 and 0 <= r["brier"] <= 2
     assert r["violacoes_do_piso"] == 0 and r["seed_dados"] == "3"
     assert "F1 macro" in (tmp_path / "evidencias" / "ia_avaliacao.md").read_text(encoding="utf-8")
     assert (tmp_path / "evidencias" / "ia_confiabilidade.svg").read_text(encoding="utf-8").startswith("<svg")
+
+
+def test_deve_assinar_metadados_e_carregar_modelo(atos, tmp_path):
+    dados = tmp_path / "solicitacoes.jsonl"
+    gerador.gravar(gerador.gerar(4, 600, atos), dados)
+    chave = cripto.gerar_chave()
+    treinar.executar(dados, tmp_path / "modelos", tmp_path / "evidencias", chave_assinatura=chave)
+
+    modelo = ModeloRisco.carregar(tmp_path / "modelos", cripto.publica_b64(chave))
+
+    assert modelo is not None
+    sugestao = modelo.sugerir({"tipo_operacao": "retificacao", "campos": ["registrado.nome"], "nivel_piso": 2,
+                               "papel_solicitante": "escrevente", "hora": 9, "volume_24h": 2,
+                               "rejeicoes_30d": 1, "conflitos": 2})
+    assert sugestao["aplicada"] and 1 <= len(sugestao["explicacao"]) <= 3
+    assert all(float(c["contribuicao"]) > 0 for c in sugestao["explicacao"])
 
 
 class _Fixo:
@@ -163,13 +182,14 @@ def test_deve_aplicar_so_o_piso_quando_nao_ha_modelo(amb):
 def test_deve_recusar_o_modelo_quando_o_arquivo_falta_ou_o_hash_nao_confere(atos, tmp_path, caplog):
     dados = tmp_path / "s.jsonl"
     gerador.gravar(gerador.gerar(5, 600, atos), dados)
-    treinar.executar(dados, tmp_path / "modelos", tmp_path / "evid")
+    chave = cripto.gerar_chave()
+    treinar.executar(dados, tmp_path / "modelos", tmp_path / "evid", chave_assinatura=chave)
     with open(tmp_path / "modelos" / "modelo.joblib", "ab") as f:
         f.write(b"adulterado")
 
     with caplog.at_level(logging.WARNING):
-        adulterado = ModeloRisco.carregar(tmp_path / "modelos")
-        ausente = ModeloRisco.carregar(tmp_path / "nao-existe")
+        adulterado = ModeloRisco.carregar(tmp_path / "modelos", cripto.publica_b64(chave))
+        ausente = ModeloRisco.carregar(tmp_path / "nao-existe", cripto.publica_b64(chave))
 
     assert adulterado is None and ausente is None
     assert "não confere" in caplog.text and "ausente" in caplog.text
@@ -193,8 +213,9 @@ def test_deve_montar_o_mesmo_vetor_do_gerador_quando_o_servico_calcula_os_sinais
 def test_deve_gravar_versao_e_explicacao_quando_o_modelo_treinado_esta_em_uso(amb, atos, tmp_path):
     dados = tmp_path / "s.jsonl"
     gerador.gravar(gerador.gerar(9, 1500, atos), dados)
-    treinar.executar(dados, tmp_path / "modelos", tmp_path / "evid")
-    amb.servico.modelo_risco = ModeloRisco.carregar(tmp_path / "modelos")
+    chave = cripto.gerar_chave()
+    treinar.executar(dados, tmp_path / "modelos", tmp_path / "evid", chave_assinatura=chave)
+    amb.servico.modelo_risco = ModeloRisco.carregar(tmp_path / "modelos", cripto.publica_b64(chave))
 
     op = amb.criar(alteracoes=NOME)
 

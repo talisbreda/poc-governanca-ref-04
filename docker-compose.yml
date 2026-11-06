@@ -19,6 +19,8 @@ services:
       REF04_DSN_ADMIN: postgresql://postgres:postgres@db/ref04
       # Diretório do modelo de risco; "sem-modelo" desliga a IA (só o piso). Ver scripts/ao_vivo.sh.
       REF04_MODELO: ${REF04_MODELO_ATIVO:-modelos}
+      # Chave pública que valida a assinatura dos metadados do modelo. A privada fica fora do container.
+      REF04_CHAVE_MODELO: ${REF04_CHAVE_MODELO:-chaves/modelo.pub}
     depends_on:
       db:
         condition: service_healthy

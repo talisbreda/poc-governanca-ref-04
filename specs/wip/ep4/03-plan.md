@@ -37,31 +37,31 @@ Cada seção `###` é um commit (Conventional Commits em inglês, imperativo, pr
 
 ### S2. Assinatura dos metadados do modelo
 
-- [ ] TASK-07: Adicionar `salvar_publica` e `carregar_publica_b64` em `src/ref04/cripto.py`
+- [x] TASK-07: Adicionar `salvar_publica` e `carregar_publica_b64` em `src/ref04/cripto.py`
   - Spec ref: AC-47, D7
   - Done quando: teste unitário grava uma chave pública em PEM, lê de volta e obtém o mesmo base64
 
-- [ ] TASK-08: Alterar `ModeloRisco.carregar(diretorio, chave_publica_b64)` para verificar a assinatura antes do `sha256` e do `joblib.load`; converter `explicacao` para `float` na leitura
+- [x] TASK-08: Alterar `ModeloRisco.carregar(diretorio, chave_publica_b64)` para verificar a assinatura antes do `sha256` e do `joblib.load`; converter `explicacao` para `float` na leitura
   - Spec ref: AC-47, D7
   - Done quando: metadados sem assinatura, com assinatura inválida, com `sha256` divergente ou sem chave pública devolvem `None` com log claro
 
-- [ ] TASK-09: Alterar `treinar.executar` para gravar números como texto com 6 casas e assinar os metadados com a chave privada; manter `treinar.main` com aviso quando não houver chave
+- [x] TASK-09: Alterar `treinar.executar` para gravar números como texto com 6 casas e assinar os metadados com a chave privada; manter `treinar.main` com aviso quando não houver chave
   - Spec ref: AC-47, D7
   - Done quando: `metadados.json` passa em `canonico`; a assinatura confere com a chave pública; a versão do modelo continua sendo o prefixo do `sha256`
 
-- [ ] TASK-10: Criar `scripts/preparar_modelo.py` idempotente, com geração do dataset, treino, assinatura e reutilização do artefato válido
+- [x] TASK-10: Criar `scripts/preparar_modelo.py` idempotente, com geração do dataset, treino, assinatura e reutilização do artefato válido
   - Spec ref: AC-47, AC-49, D7
   - Done quando: primeira execução gera `modelos/`, `chaves/modelo.pub` e `evidencias/ia_avaliacao.*`; segunda execução sem `--forcar` não retreina e informa a versão
 
-- [ ] TASK-11: Atualizar `api.criar_app_env`, `docker-compose.yml`, `.env.example` e `.gitignore` para `REF04_CHAVE_MODELO` e `chaves_modelo/`
+- [x] TASK-11: Atualizar `api.criar_app_env`, `docker-compose.yml`, `.env.example` e `.gitignore` para `REF04_CHAVE_MODELO` e `chaves_modelo/`
   - Spec ref: AC-47, D7
   - Done quando: serviço sobe com a chave pública montada em `chaves/`; `chaves_modelo/` não é montado nem versionado
 
-- [ ] TASK-12: Atualizar `tests/test_ia.py` para o modelo assinado e adicionar o teste de carga com assinatura válida
+- [x] TASK-12: Atualizar `tests/test_ia.py` para o modelo assinado e adicionar o teste de carga com assinatura válida
   - Spec ref: AC-47, D7
   - Done quando: os testes de IA geram chave, assinam os metadados e carregam o modelo; os cenários de recusa ficam na TASK-21
 
-- [ ] TASK-13: Commit `[ep4] sign model metadata`
+- [x] TASK-13: Commit `[ep4] sign model metadata`
   - Spec ref: AC-47
   - Done quando: `git log` mostra o commit; suíte completa passa
 

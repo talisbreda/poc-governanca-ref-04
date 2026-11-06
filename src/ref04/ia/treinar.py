@@ -10,6 +10,7 @@ elevações corretas, indevidas e omitidas (primeiras medidas do RIA03).
 import argparse
 import hashlib
 import json
+import logging
 from pathlib import Path
 
 import joblib
@@ -21,10 +22,14 @@ from sklearn.metrics import confusion_matrix, f1_score
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 
+from ..canonico import canonico
+from ..cripto import assinar
 from .atributos import NOMES, vetor
 
 CLASSES = [1, 2, 3]
 FAIXAS_ECE = 10
+
+log = logging.getLogger(__name__)
 
 
 def carregar(caminho) -> list[dict]:
@@ -113,6 +118,19 @@ def coeficientes_medios(modelo) -> dict | None:
             "escala": np.mean([p.named_steps["escala"].scale_ for p in pipelines], axis=0).round(6).tolist()}
 
 
+def _texto6(valor) -> str:
+    return f"{float(valor):.6f}"
+
+
+def serializar_explicacao(explicacao: dict | None) -> dict | None:
+    """Converte a explicação para texto com 6 casas, porque o JSON canônico recusa floats."""
+    if not explicacao:
+        return None
+    return {"coeficientes": [[_texto6(v) for v in linha] for linha in explicacao["coeficientes"]],
+            "media": [_texto6(v) for v in explicacao["media"]],
+            "escala": [_texto6(v) for v in explicacao["escala"]]}
+
+
 def diagrama_svg(faixas: list[dict]) -> str:
     """Diagrama de confiabilidade: acurácia observada por faixa de confiança, contra a diagonal ideal."""
     x0, y0, lado = 50, 20, 300
@@ -153,7 +171,7 @@ def relatorio_md(r: dict) -> str:
     return "\n".join(linhas) + "\n"
 
 
-def executar(dados, saida, evidencias, tipo: str = "lr", seed: int = 0) -> dict:
+def executar(dados, saida, evidencias, tipo: str = "lr", seed: int = 0, chave_assinatura=None) -> dict:
     solicitacoes = carregar(dados)
     por_particao = {p: [s for s in solicitacoes if s["particao"] == p] for p in ("treino", "validacao", "holdout")}
     modelo, metodo, brier_validacao = treinar(por_particao["treino"], por_particao["validacao"], tipo, seed)
@@ -165,7 +183,11 @@ def executar(dados, saida, evidencias, tipo: str = "lr", seed: int = 0) -> dict:
     joblib.dump(modelo, saida / "modelo.joblib")
     metadados = {"sha256": hashlib.sha256((saida / "modelo.joblib").read_bytes()).hexdigest(), "atributos": NOMES,
                  "classes": CLASSES, "modelo": tipo, "calibracao": metodo, "seed_dados": resultado["seed_dados"],
-                 "explicacao": coeficientes_medios(modelo)}
+                 "explicacao": serializar_explicacao(coeficientes_medios(modelo))}
+    if chave_assinatura is None:
+        log.warning("metadados do modelo gravados sem assinatura: o serviço vai recusar o modelo")
+    else:
+        metadados["assinatura"] = assinar(chave_assinatura, canonico(metadados))
     (saida / "metadados.json").write_text(json.dumps(metadados, indent=2), encoding="utf-8")
     resultado["versao_modelo"] = metadados["sha256"][:16]
     (evidencias / "ia_avaliacao.json").write_text(json.dumps(resultado, indent=2, ensure_ascii=False), encoding="utf-8")
