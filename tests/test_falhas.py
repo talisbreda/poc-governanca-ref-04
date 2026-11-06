@@ -225,6 +225,26 @@ def test_deve_bloquear_execucao_de_operacao_expirada(amb):
     assert r.status_code == 409 and r.json()["bloqueado"] == "operacao_expirada"
 
 
+# ---------- risco residual aceito ----------
+
+def test_aceita_conluio_quando_o_quorum_completo_aprova(amb):
+    """O controle verifica o processo, não a intenção: um quórum completo conivente passa."""
+    op = amb.criar(alteracoes=NOME)
+    amb.decidir(op["id_operacao"], "ana")
+    amb.decidir(op["id_operacao"], "bruno")
+
+    assert amb.executar(op["id_operacao"]).json()["estado"] == "executada"
+
+
+def test_aceita_a_mesma_pessoa_em_dois_cadastros_quando_as_chaves_sao_distintas(amb):
+    """O sistema distingue chaves, não pessoas: dois cadastros da mesma pessoa preenchem duas vagas."""
+    op = amb.criar(alteracoes=NOME)
+    amb.decidir(op["id_operacao"], "ana")
+    amb.decidir(op["id_operacao"], "edu")
+
+    assert amb.executar(op["id_operacao"]).json()["estado"] == "executada"
+
+
 # ---------- modelo ----------
 
 def test_deve_aplicar_so_o_piso_quando_o_modelo_esta_ausente(amb):

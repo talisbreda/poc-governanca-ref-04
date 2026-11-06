@@ -1,0 +1,391 @@
+{
+  "gerado_em": "2026-11-06T20:04:03+00:00",
+  "commit": "d630a3b",
+  "suite": {
+    "total": 220,
+    "passou": 220,
+    "falhou": 0,
+    "pulado": 0
+  },
+  "itens": [
+    {
+      "id": "F-01",
+      "categoria": "Falha",
+      "ameaca": "Conteúdo da solicitação alterado no banco depois das aprovações",
+      "controle": "Execução bloqueada com `conteudo_adulterado`",
+      "teste": "tests/test_falhas.py::test_deve_bloquear_execucao_quando_o_conteudo_e_alterado_no_banco",
+      "resultado_esperado": "passou",
+      "resultado": "passou",
+      "risco_residual": "A alteração é detectada na execução, não no momento da escrita"
+    },
+    {
+      "id": "F-02",
+      "categoria": "Falha",
+      "ameaca": "Alvo alterado no registro depois das aprovações",
+      "controle": "Execução bloqueada com `alvo_alterado`",
+      "teste": "tests/test_falhas.py::test_deve_bloquear_execucao_quando_o_alvo_e_alterado_no_registro",
+      "resultado_esperado": "passou",
+      "resultado": "passou",
+      "risco_residual": "O registro pode ser alterado por quem tem escrita direta; a detecção ocorre na execução"
+    },
+    {
+      "id": "F-03",
+      "categoria": "Falha",
+      "ameaca": "Evento editado na exportação do ledger",
+      "controle": "Verificador aponta conteúdo divergente do hash",
+      "teste": "tests/test_falhas.py::test_deve_detectar_evento_editado_no_ledger",
+      "resultado_esperado": "passou",
+      "resultado": "passou",
+      "risco_residual": "A detecção depende de o auditor verificar a exportação, não do banco em tempo real"
+    },
+    {
+      "id": "F-04",
+      "categoria": "Falha",
+      "ameaca": "Evento removido do meio da cadeia",
+      "controle": "Verificador aponta lacuna de sequência",
+      "teste": "tests/test_falhas.py::test_deve_detectar_lacuna_quando_um_evento_e_removido",
+      "resultado_esperado": "passou",
+      "resultado": "passou",
+      "risco_residual": "Uma remoção que preserve a numeração exigiria reescrever hashes e assinaturas"
+    },
+    {
+      "id": "F-05",
+      "categoria": "Falha",
+      "ameaca": "Eventos reordenados na exportação",
+      "controle": "Verificador aponta encadeamento quebrado",
+      "teste": "tests/test_falhas.py::test_deve_detectar_reordenacao_de_eventos",
+      "resultado_esperado": "passou",
+      "resultado": "passou",
+      "risco_residual": "A ordem é verificada pela cadeia de hashes, não por um relógio confiável"
+    },
+    {
+      "id": "F-06",
+      "categoria": "Falha",
+      "ameaca": "Assinatura do serviço trocada em um evento",
+      "controle": "Verificador aponta assinatura inválida",
+      "teste": "tests/test_falhas.py::test_deve_detectar_assinatura_de_servico_invalida",
+      "resultado_esperado": "passou",
+      "resultado": "passou",
+      "risco_residual": "Quem tiver a chave privada do serviço pode assinar eventos novos; a chave fica fora do banco"
+    },
+    {
+      "id": "F-07",
+      "categoria": "Falha",
+      "ameaca": "Últimos eventos removidos do ledger",
+      "controle": "Verificador aponta truncamento contra checkpoint anterior",
+      "teste": "tests/test_falhas.py::test_deve_detectar_truncamento_com_checkpoint_anterior",
+      "resultado_esperado": "passou",
+      "resultado": "passou",
+      "risco_residual": "Sem checkpoint externo confiável, o truncamento após o último checkpoint não é detectado"
+    },
+    {
+      "id": "F-08",
+      "categoria": "Falha",
+      "ameaca": "Checkpoint com assinatura inválida",
+      "controle": "Checkpoint recusado",
+      "teste": "tests/test_falhas.py::test_deve_recusar_checkpoint_com_assinatura_invalida",
+      "resultado_esperado": "passou",
+      "resultado": "passou",
+      "risco_residual": "O verificador precisa da chave pública correta do serviço"
+    },
+    {
+      "id": "F-09",
+      "categoria": "Falha",
+      "ameaca": "Checkpoint com raiz divergente do ledger",
+      "controle": "Verificador aponta raiz divergente",
+      "teste": "tests/test_falhas.py::test_deve_apontar_raiz_divergente_no_checkpoint",
+      "resultado_esperado": "passou",
+      "resultado": "passou",
+      "risco_residual": "Um checkpoint forjado com a chave do serviço seria aceito, por definição de confiança"
+    },
+    {
+      "id": "F-10",
+      "categoria": "Falha",
+      "ameaca": "Prova de inclusão alterada",
+      "controle": "Prova recusada",
+      "teste": "tests/test_falhas.py::test_deve_recusar_prova_de_inclusao_alterada",
+      "resultado_esperado": "passou",
+      "resultado": "passou",
+      "risco_residual": "A prova só é válida para o checkpoint e o tamanho usados na geração"
+    },
+    {
+      "id": "F-11",
+      "categoria": "Falha",
+      "ameaca": "Duas execuções simultâneas da mesma operação",
+      "controle": "Uma execução conclui e a outra é bloqueada; o registro é aplicado uma vez",
+      "teste": "tests/test_falhas.py::test_deve_executar_uma_unica_vez_sob_duas_execucoes_concorrentes",
+      "resultado_esperado": "passou",
+      "resultado": "passou",
+      "risco_residual": "A garantia é local ao banco; réplicas com bancos distintos não estão no escopo"
+    },
+    {
+      "id": "F-12",
+      "categoria": "Falha",
+      "ameaca": "Diretório de checkpoints indisponível na execução",
+      "controle": "Operação conclui e a falha de checkpoint vai para o log",
+      "teste": "tests/test_falhas.py::test_deve_concluir_operacao_quando_o_checkpoint_falha",
+      "resultado_esperado": "passou",
+      "resultado": "passou",
+      "risco_residual": "A operação fica sem checkpoint de término até a próxima emissão periódica"
+    },
+    {
+      "id": "F-13",
+      "categoria": "Falha",
+      "ameaca": "Aprovador desativado depois de aprovar",
+      "controle": "Execução bloqueada com `quorum_insuficiente_na_execucao`",
+      "teste": "tests/test_falhas.py::test_deve_bloquear_execucao_quando_o_aprovador_e_desativado",
+      "resultado_esperado": "passou",
+      "resultado": "passou",
+      "risco_residual": "Uma desativação após a execução não desfaz a operação"
+    },
+    {
+      "id": "F-14",
+      "categoria": "Falha",
+      "ameaca": "Aprovação expirada antes da execução",
+      "controle": "Execução bloqueada com `quorum_insuficiente_na_execucao`",
+      "teste": "tests/test_falhas.py::test_deve_bloquear_execucao_quando_a_aprovacao_expira",
+      "resultado_esperado": "passou",
+      "resultado": "passou",
+      "risco_residual": "O prazo depende do relógio do serviço e da tolerância de dois minutos"
+    },
+    {
+      "id": "F-15",
+      "categoria": "Falha",
+      "ameaca": "Operação de nível 3 sem corregedor",
+      "controle": "Execução bloqueada com `corregedor_exigido`",
+      "teste": "tests/test_falhas.py::test_deve_bloquear_execucao_de_nivel_3_sem_corregedor",
+      "resultado_esperado": "passou",
+      "resultado": "passou",
+      "risco_residual": "A independência é verificada por papel e serventia, não por vínculo pessoal"
+    },
+    {
+      "id": "F-16",
+      "categoria": "Falha",
+      "ameaca": "Operação executada depois do prazo",
+      "controle": "Execução bloqueada com `operacao_expirada`",
+      "teste": "tests/test_falhas.py::test_deve_bloquear_execucao_de_operacao_expirada",
+      "resultado_esperado": "passou",
+      "resultado": "passou",
+      "risco_residual": "O prazo é fixo em sete dias e não é configurável por tipo de operação"
+    },
+    {
+      "id": "F-17",
+      "categoria": "Falha",
+      "ameaca": "Modelo de risco ausente no serviço",
+      "controle": "Serviço aplica só o piso e registra `ia: {aplicada: false}`",
+      "teste": "tests/test_falhas.py::test_deve_aplicar_so_o_piso_quando_o_modelo_esta_ausente",
+      "resultado_esperado": "passou",
+      "resultado": "passou",
+      "risco_residual": "Sem modelo, o nível final é sempre o piso e não há ganho de classificação"
+    },
+    {
+      "id": "F-18",
+      "categoria": "Falha",
+      "ameaca": "Arquivo do modelo adulterado depois do treino",
+      "controle": "`ModeloRisco.carregar` recusa o modelo pelo `sha256`",
+      "teste": "tests/test_falhas.py::test_deve_recusar_modelo_quando_o_sha256_nao_confere",
+      "resultado_esperado": "passou",
+      "resultado": "passou",
+      "risco_residual": "O `sha256` sozinho não protege contra quem reescreve o arquivo e os metadados, por isso há assinatura"
+    },
+    {
+      "id": "F-19",
+      "categoria": "Falha",
+      "ameaca": "Metadados do modelo adulterados",
+      "controle": "`ModeloRisco.carregar` recusa pela assinatura",
+      "teste": "tests/test_falhas.py::test_deve_recusar_modelo_quando_os_metadados_foram_adulterados",
+      "resultado_esperado": "passou",
+      "resultado": "passou",
+      "risco_residual": "Quem tiver a chave privada do modelo pode assinar metadados novos"
+    },
+    {
+      "id": "F-20",
+      "categoria": "Falha",
+      "ameaca": "Metadados do modelo sem assinatura",
+      "controle": "`ModeloRisco.carregar` recusa o modelo",
+      "teste": "tests/test_falhas.py::test_deve_recusar_modelo_sem_assinatura",
+      "resultado_esperado": "passou",
+      "resultado": "passou",
+      "risco_residual": "Modelos gerados por `ref04.ia.treinar` sem chave precisam ser assinados por `scripts/preparar_modelo.py`"
+    },
+    {
+      "id": "F-21",
+      "categoria": "Falha",
+      "ameaca": "Chave pública do modelo ausente no serviço",
+      "controle": "`ModeloRisco.carregar` recusa o modelo e registra o motivo",
+      "teste": "tests/test_falhas.py::test_deve_recusar_modelo_quando_nao_ha_chave_publica",
+      "resultado_esperado": "passou",
+      "resultado": "passou",
+      "risco_residual": "Sem a chave pública, o serviço sobe com o piso e não usa IA"
+    },
+    {
+      "id": "A-01",
+      "categoria": "Ataque",
+      "ameaca": "Aprovador assina a versão antiga depois de o solicitante alterar o conteúdo",
+      "controle": "Decisão bloqueada com `conteudo_divergente`; aprovações anteriores são invalidadas",
+      "teste": "tests/test_adversarial.py::test_alteracao_do_conteudo_entre_aprovacoes_invalida_a_anterior",
+      "resultado_esperado": "passou",
+      "resultado": "passou",
+      "risco_residual": "A alteração é permitida; o controle invalida o que foi aprovado, não impede a edição"
+    },
+    {
+      "id": "A-02",
+      "categoria": "Ataque",
+      "ameaca": "Replay da mesma aprovação assinada",
+      "controle": "Segunda decisão bloqueada com `replay`",
+      "teste": "tests/test_adversarial.py::test_replay_da_mesma_aprovacao",
+      "resultado_esperado": "passou",
+      "resultado": "passou",
+      "risco_residual": "O nonce é verificável no banco; um banco restaurado de backup poderia aceitar replay antigo"
+    },
+    {
+      "id": "A-03",
+      "categoria": "Ataque",
+      "ameaca": "Aprovação de uma operação reutilizada em outra",
+      "controle": "Decisão bloqueada com `envelope_de_outra_operacao`",
+      "teste": "tests/test_adversarial.py::test_aprovacao_reutilizada_em_outra_operacao",
+      "resultado_esperado": "passou",
+      "resultado": "passou",
+      "risco_residual": "O envelope é vinculado ao identificador da operação e ao hash do conteúdo"
+    },
+    {
+      "id": "A-04",
+      "categoria": "Ataque",
+      "ameaca": "Solicitante tenta aprovar o próprio pedido",
+      "controle": "Decisão bloqueada com `solicitante_nao_pode_aprovar`",
+      "teste": "tests/test_adversarial.py::test_solicitante_nao_aprova_o_proprio_pedido",
+      "resultado_esperado": "passou",
+      "resultado": "passou",
+      "risco_residual": "Dois cadastros da mesma pessoa permitem contornar a regra; ver R-02"
+    },
+    {
+      "id": "A-05",
+      "categoria": "Ataque",
+      "ameaca": "Aprovador com papel fora da vaga tenta decidir",
+      "controle": "Decisão bloqueada com `papel_inadequado`",
+      "teste": "tests/test_adversarial.py::test_papel_inadequado",
+      "resultado_esperado": "passou",
+      "resultado": "passou",
+      "risco_residual": "O papel vem do token verificado, não do corpo da requisição"
+    },
+    {
+      "id": "A-06",
+      "categoria": "Ataque",
+      "ameaca": "Mesmo aprovador tenta contar duas vezes",
+      "controle": "Segunda decisão bloqueada com `aprovador_repetido`",
+      "teste": "tests/test_adversarial.py::test_mesmo_aprovador_duas_vezes",
+      "resultado_esperado": "passou",
+      "resultado": "passou",
+      "risco_residual": "A repetição é por identificador de aprovador, não por pessoa física; ver R-02"
+    },
+    {
+      "id": "A-07",
+      "categoria": "Ataque",
+      "ameaca": "Assinatura forjada com a chave de outro aprovador",
+      "controle": "Decisão bloqueada com `assinatura_invalida`",
+      "teste": "tests/test_adversarial.py::test_assinatura_forjada",
+      "resultado_esperado": "passou",
+      "resultado": "passou",
+      "risco_residual": "Quem tiver a chave privada de um aprovador ativo pode assinar como ele"
+    },
+    {
+      "id": "A-08",
+      "categoria": "Ataque",
+      "ameaca": "Envelope assinado com versão de política diferente",
+      "controle": "Decisão bloqueada com `versao_politica_divergente`",
+      "teste": "tests/test_adversarial.py::test_versao_de_politica_divergente",
+      "resultado_esperado": "passou",
+      "resultado": "passou",
+      "risco_residual": "A versão é comparada com a política em uso; não há negociação entre versões"
+    },
+    {
+      "id": "A-09",
+      "categoria": "Ataque",
+      "ameaca": "Servidor esconde conteúdo e pede assinatura ao aprovador",
+      "controle": "CLI recusa assinar quando o hash não confere",
+      "teste": "tests/test_adversarial.py::test_cli_recusa_assinar_se_o_servidor_mentir_o_hash",
+      "resultado_esperado": "passou",
+      "resultado": "passou",
+      "risco_residual": "A CLI confere o conteúdo recebido, mas não protege contra um cliente que assine sem conferir"
+    },
+    {
+      "id": "A-10",
+      "categoria": "Ataque",
+      "ameaca": "Aplicação tenta alterar ou apagar eventos",
+      "controle": "Banco recusa com `InsufficientPrivilege`",
+      "teste": "tests/test_adversarial.py::test_papel_da_aplicacao_nao_altera_nem_apaga_eventos",
+      "resultado_esperado": "passou",
+      "resultado": "passou",
+      "risco_residual": "O privilégio do usuário da aplicação precisa continuar restrito em produção"
+    },
+    {
+      "id": "A-11",
+      "categoria": "Ataque",
+      "ameaca": "Administrador tenta apagar eventos",
+      "controle": "Trigger recusa a exclusão",
+      "teste": "tests/test_adversarial.py::test_trigger_bloqueia_ate_o_administrador",
+      "resultado_esperado": "passou",
+      "resultado": "passou",
+      "risco_residual": "O administrador ainda pode desligar o trigger; a detecção fica com o verificador"
+    },
+    {
+      "id": "A-12",
+      "categoria": "Ataque",
+      "ameaca": "Administrador desliga o trigger e edita um evento",
+      "controle": "Verificador detecta hash divergente",
+      "teste": "tests/test_adversarial.py::test_superusuario_edita_evento_e_o_verificador_detecta",
+      "resultado_esperado": "passou",
+      "resultado": "passou",
+      "risco_residual": "A detecção é posterior e depende de alguém executar a verificação"
+    },
+    {
+      "id": "A-13",
+      "categoria": "Ataque",
+      "ameaca": "Administrador desliga o trigger e remove um evento",
+      "controle": "Verificador detecta lacuna e encadeamento quebrado",
+      "teste": "tests/test_adversarial.py::test_superusuario_remove_evento_do_meio",
+      "resultado_esperado": "passou",
+      "resultado": "passou",
+      "risco_residual": "A trilha original só é recuperável a partir de backup ou exportação anterior"
+    },
+    {
+      "id": "A-14",
+      "categoria": "Ataque",
+      "ameaca": "Administrador recalcula hashes para esconder a edição",
+      "controle": "Verificador detecta assinatura do serviço inválida",
+      "teste": "tests/test_adversarial.py::test_superusuario_recalcula_hashes_mas_nao_tem_a_chave_do_servico",
+      "resultado_esperado": "passou",
+      "resultado": "passou",
+      "risco_residual": "Quem obtiver a chave privada do serviço pode reescrever a cadeia de forma consistente"
+    },
+    {
+      "id": "R-01",
+      "categoria": "Robustez",
+      "ameaca": "Conluio com o quórum completo: todos os aprovadores exigidos agem juntos",
+      "controle": "O sistema verifica o processo, não a intenção; o quórum completo conivente executa a operação",
+      "teste": "tests/test_falhas.py::test_aceita_conluio_quando_o_quorum_completo_aprova",
+      "resultado_esperado": "risco_aceito",
+      "resultado": "passou",
+      "risco_residual": "Não há controle técnico contra conluio; a mitigação exige investigação posterior e segregação organizacional"
+    },
+    {
+      "id": "R-02",
+      "categoria": "Robustez",
+      "ameaca": "Mesma pessoa física com dois cadastros e chaves distintas",
+      "controle": "Dois cadastros preenchem duas vagas, porque o sistema distingue chaves, não pessoas",
+      "teste": "tests/test_falhas.py::test_aceita_a_mesma_pessoa_em_dois_cadastros_quando_as_chaves_sao_distintas",
+      "resultado_esperado": "risco_aceito",
+      "resultado": "passou",
+      "risco_residual": "A identidade é validada apenas no cadastro; deduplicação exigiria prova de vida ou base externa"
+    }
+  ],
+  "resumo": {
+    "passou": 35,
+    "risco_aceito": 2,
+    "falhou": 0,
+    "pulado": 0,
+    "nao_executado": 0,
+    "sem_teste": 0
+  },
+  "completo": true
+}

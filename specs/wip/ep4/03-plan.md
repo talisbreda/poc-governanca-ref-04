@@ -107,15 +107,15 @@ Cada seção `###` é um commit (Conventional Commits em inglês, imperativo, pr
 
 ### S5. Catálogo e runner da avaliação
 
-- [ ] TASK-23: Escrever `docs/metodologia-avaliacao.md` com modelo de ameaça, catálogo F/A/R, controle esperado, nodeid, resultado esperado e risco residual
+- [x] TASK-23: Escrever `docs/metodologia-avaliacao.md` com modelo de ameaça, catálogo F/A/R, controle esperado, nodeid, resultado esperado e risco residual
   - Spec ref: AC-33, D1
   - Done quando: todos os itens têm teste; os cenários de conluio e identidade duplicada aparecem como `risco_aceito` com teste que prova o comportamento atual
 
-- [ ] TASK-24: Implementar `scripts/avaliacao.py` com leitura do catálogo, execução ou consumo do JUnit XML, índice por nodeid, cruzamento e saída JSON/MD
+- [x] TASK-24: Implementar `scripts/avaliacao.py` com leitura do catálogo, execução ou consumo do JUnit XML, índice por nodeid, cruzamento e saída JSON/MD
   - Spec ref: AC-34, AC-35, D1
   - Done quando: catálogo inválido retorna 2; teste ausente vira `nao_executado`; falha vira `falhou`; sucesso gera `evidencias/avaliacao_ep4.{json,md}`
 
-- [ ] TASK-25: Adicionar `tests/test_avaliacao.py` com catálogo e XML sintéticos
+- [x] TASK-25: Adicionar `tests/test_avaliacao.py` com catálogo e XML sintéticos
   - Spec ref: AC-34, D1
   - Done quando: os casos `passou`, `falhou`, `pulado`, `nao_executado` e `sem_teste` são cobertos sem depender do banco
 
