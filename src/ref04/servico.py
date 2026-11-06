@@ -307,8 +307,8 @@ class Servico:
         return self.visao_operacional(id_op)
 
     # ---------- decisões ----------
-    def _validar_envelope(self, op: Operacao, d: DecisaoEntrada) -> int | None:
-        """Valida a decisão e devolve o índice da vaga que ela ocupa (None em operações piso-v1)."""
+    def _validar_envelope(self, op: Operacao, d: DecisaoEntrada) -> int:
+        """Valida a decisão e devolve o índice da vaga que ela ocupa."""
         env = d.envelope
         aprovador = self._aprovador(env.aprovador_id)
         if not aprovador:
@@ -338,11 +338,7 @@ class Servico:
         return vaga
 
     @staticmethod
-    def _vaga(op: Operacao, aprovador: dict) -> int | None:
-        if op.vagas is None:   # piso-v1: só o papel permitido
-            if aprovador["papel"] not in op.papeis_permitidos:
-                raise Bloqueio("papel_inadequado")
-            return None
+    def _vaga(op: Operacao, aprovador: dict) -> int:
         try:
             return politica.preencher_vaga(op.vagas, op.vagas_ocupadas(), aprovador["papel"],
                                            aprovador["serventia"], op.serventia_titular)
@@ -361,9 +357,8 @@ class Servico:
                 if hash_canonico(alvo) != op.hash_alvo:
                     raise Bloqueio("alvo_alterado", "o ato mudou desde a criação da operação")
                 tipo = "aprovacao_registrada" if d.envelope.decisao == "aprova" else "recusa_registrada"
-                payload = {"envelope": d.envelope.model_dump(), "assinatura": d.assinatura}
-                if vaga is not None:
-                    payload["vaga"] = vaga
+                payload = {"envelope": d.envelope.model_dump(), "assinatura": d.assinatura,
+                           "vaga": vaga}
                 self.ledger.anexar(self.conn, tipo, id_op, payload)
         except Bloqueio as b:
             self._registrar_pos_bloqueio(id_op, b, d.envelope.aprovador_id)
@@ -375,21 +370,19 @@ class Servico:
     # ---------- execução ----------
     def _aprovacoes_vigentes(self, op: Operacao, conteudo_hash: str) -> list[dict]:
         """Reconfere, no momento da execução, cada aprovação contada pela máquina de estados:
-        aprovador ativo, assinatura, conteúdo, prazo e, na piso-v2, se ele ainda cabe na vaga."""
+        aprovador ativo, assinatura, conteúdo, prazo e se ele ainda cabe na vaga."""
         agora, vigentes = self.relogio(), []
         for ap in op.aprovacoes.values():
             env = ap["envelope"]
             aprovador = self._aprovador(env["aprovador_id"])
             if (aprovador and verificar(aprovador["chave_publica"], canonico(env), ap["assinatura"])
                     and env["hash_solicitacao"] == conteudo_hash and de_iso(env["expira_em"]) > agora
-                    and self._cabe_na_vaga(op, aprovador, ap.get("vaga"))):
+                    and self._cabe_na_vaga(op, aprovador, ap["vaga"])):
                 vigentes.append(ap)
         return vigentes
 
     @staticmethod
-    def _cabe_na_vaga(op: Operacao, aprovador: dict, vaga: int | None) -> bool:
-        if op.vagas is None:
-            return True
+    def _cabe_na_vaga(op: Operacao, aprovador: dict, vaga: int) -> bool:
         v = op.vagas[vaga]
         return aprovador["papel"] in v["papeis"] and (not v["titular"] or aprovador["serventia"] == op.serventia_titular)
 
@@ -430,12 +423,12 @@ class Servico:
     @staticmethod
     def _autorizar_leitura(op: Operacao, usuario: dict, auditoria: bool = False):
         """Corregedor lê tudo. Na visão operacional, usuários da serventia titular; na auditoria, só o
-        oficial da titular. Operações piso-v1 não registram a serventia: só oficial ou corregedor."""
+        oficial da titular."""
         if usuario["papel"] == "corregedor":
             return
-        if (auditoria or op.serventia_titular is None) and usuario["papel"] != "oficial":
+        if auditoria and usuario["papel"] != "oficial":
             raise Proibido()
-        if op.serventia_titular is not None and usuario.get("serventia") != op.serventia_titular:
+        if usuario.get("serventia") != op.serventia_titular:
             raise Proibido()
 
     def visao_operacional(self, id_op, usuario: dict | None = None) -> dict:

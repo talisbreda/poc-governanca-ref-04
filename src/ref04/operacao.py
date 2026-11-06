@@ -6,8 +6,12 @@ from transitions import Machine
 
 ESTADOS = ["criada", "em_aprovacao", "aprovada", "executada", "recusada", "expirada"]
 
-# Campos da piso-v2 em operacao_criada. Eventos piso-v1 não os têm e seguem as regras antigas.
-CAMPOS_V2 = ("codigo_operacao", "nivel_piso", "nivel_final", "vagas", "serventia_titular", "ia")
+# Campos obrigatórios de operacao_criada na política atual. Evento sem um deles é recusado.
+CAMPOS_OPERACAO_CRIADA = (
+    "hash_solicitacao", "hash_alvo", "versao_politica", "quorum_exigido",
+    "papeis_permitidos", "regras_acionadas", "solicitante_id", "prazo", "tipo_operacao",
+    "codigo_operacao", "nivel_piso", "nivel_final", "vagas", "serventia_titular", "ia",
+)
 NAO_TERMINAIS = ["criada", "em_aprovacao", "aprovada"]
 
 TRANSICOES = [
@@ -32,28 +36,21 @@ class Operacao:
     def vagas_ocupadas(self) -> set[int]:
         return {p["vaga"] for p in self.aprovacoes.values() if "vaga" in p}
 
-    def vagas_pendentes(self) -> list[str] | None:
-        """Papéis que ainda faltam, em ordem de vaga (None em operações piso-v1)."""
-        if self.vagas is None:
-            return None
+    def vagas_pendentes(self) -> list[str]:
+        """Papéis que ainda faltam, em ordem de vaga."""
         if self.state not in NAO_TERMINAIS:
             return []
         ocupadas = self.vagas_ocupadas()
         return [" ou ".join(v["papeis"]) for i, v in enumerate(self.vagas) if i not in ocupadas]
 
     def quorum_atingido(self) -> bool:
-        if self.vagas is None:   # piso-v1: contagem simples
-            return len(self.aprovacoes) >= self.quorum_exigido
         return self.vagas_ocupadas() == set(range(len(self.vagas)))
 
     def aplicar_evento(self, ev: dict):
         t, p = ev["tipo"], ev["payload"]
         if t == "operacao_criada":
-            for k in ("hash_solicitacao", "hash_alvo", "versao_politica", "quorum_exigido",
-                      "papeis_permitidos", "regras_acionadas", "solicitante_id", "prazo", "tipo_operacao"):
+            for k in CAMPOS_OPERACAO_CRIADA:
                 setattr(self, k, p[k])
-            for k in CAMPOS_V2:
-                setattr(self, k, p.get(k))
             self.hash_atual = p["hash_solicitacao"]
             self.historico_hashes.append(self.hash_atual)
         elif t == "conteudo_alterado":
@@ -78,7 +75,10 @@ class Operacao:
     def reconstruir(cls, id_operacao: str, eventos: list[dict]) -> "Operacao":
         op = cls(id_operacao)
         for ev in eventos:
-            op.aplicar_evento(ev)
+            try:
+                op.aplicar_evento(ev)
+            except (KeyError, ValueError) as ex:
+                raise LookupError(id_operacao) from ex
         if not hasattr(op, "hash_atual"):
             raise LookupError(id_operacao)
         return op

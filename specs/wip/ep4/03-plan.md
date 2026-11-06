@@ -31,7 +31,7 @@ Cada seção `###` é um commit (Conventional Commits em inglês, imperativo, pr
   - Spec ref: AC-48, D8
   - Done quando: suíte completa passa; `specs/CONTEXT.md` descreve apenas a política atual
 
-- [ ] TASK-06: Commit `[ep4] remove compatibility with piso-v1`
+- [x] TASK-06: Commit `[ep4] remove compatibility with piso-v1`
   - Spec ref: AC-48
   - Done quando: `git log` mostra o commit; `git show --stat` contém apenas os arquivos da seção
 
