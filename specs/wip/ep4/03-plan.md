@@ -163,21 +163,22 @@ Cada seção `###` é um commit (Conventional Commits em inglês, imperativo, pr
 
 ### S8. Visualização do RF07
 
-- [ ] TASK-35: Implementar `scripts/visualizar.py` com leitura da exportação, verificação da cadeia, raiz de Merkle e prova de inclusão
+- [x] TASK-35: Implementar `scripts/visualizar.py` com leitura da exportação, verificação da cadeia, raiz de Merkle e prova de inclusão
   - Spec ref: AC-43, AC-44, D5
   - Done quando: exportação íntegra gera prova válida; exportação sem checkpoint gera aviso; exportação vazia não quebra
 
-- [ ] TASK-36: Implementar o HTML autocontido e o SVG da cadeia, com resumo, checkpoints, prova e auditoria
+- [x] TASK-36: Implementar o HTML autocontido e o SVG da cadeia, com resumo, checkpoints, prova e auditoria
   - Spec ref: AC-44, D5
   - Done quando: a página abre offline no navegador e mostra todas as seções; acima de 200 eventos ela mostra primeiros, últimos e o bloco de omissão
 
-- [ ] TASK-37: Aplicar a lista de permissão de payload e adicionar testes de privacidade, ledger adulterado e exportação sem checkpoints
+- [x] TASK-37: Aplicar a lista de permissão de payload e adicionar testes de privacidade, ledger adulterado e exportação sem checkpoints
   - Spec ref: AC-45, D5
   - Done quando: nome, matrícula, CPF, conteúdo e identificadores de aprovador não aparecem no HTML; problemas de verificação aparecem na página
 
 - [ ] TASK-38: Commit `[ep4] add ledger visualization`
   - Spec ref: AC-43, AC-44, AC-45
   - Done quando: `git log` mostra o commit; testes passam; página de exemplo gerada a partir da demo
+  - Nota: o commit foi feito e os testes passam; falta gerar a página de exemplo a partir da demo da S9
 
 ### S9. Demo, documentação, evidências e relatório
 
