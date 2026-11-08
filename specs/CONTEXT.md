@@ -1,7 +1,7 @@
 # Contexto do Projeto: ref04-governanca
 **Inicializado em:** 2026-10-25
 
-PoC individual REF-04 (INE5448, UFSC, 2026-2): gateway de governança para operações sensíveis do Registro Eletrônico Federado (REF). Exige quórum M-de-N com aprovações assinadas (Ed25519) vinculadas ao hash canônico do conteúdo e mantém um ledger de evidências encadeado e verificável de forma independente. Contexto completo, decisões de desenho e requisitos (RF, RS, RIA, RNF) em `handoff.md` e `relatorio/relatorio.html`.
+PoC individual REF-04 (INE5448, UFSC, 2026-2): gateway de governança para operações sensíveis do Registro Eletrônico Federado (REF). Exige quórum M-de-N com aprovações assinadas (Ed25519) vinculadas ao hash canônico do conteúdo e mantém um ledger de evidências encadeado e verificável de forma independente. O funcionamento completo, com o contexto do REF e as decisões de desenho, está em `docs/funcionamento/`; os requisitos (RF, RS, RIA, RNF) e os resultados, em `relatorio/relatorio.html`.
 
 ## Stack
 - Python 3.12: linguagem de todo o serviço, CLI e verificador
@@ -15,15 +15,15 @@ PoC individual REF-04 (INE5448, UFSC, 2026-2): gateway de governança para opera
 - Docker Compose: banco, migração, carga e API em um comando
 
 ## Estrutura de Diretórios
-- `src/ref04/` — código do gateway, CLI do aprovador e verificador
-- `sql/` — papéis e esquema (ledger com privilégios e triggers append-only)
-- `tests/` — suíte normal e adversarial (conftest com relógio controlável)
-- `scripts/` — `demo.py` (demo automática), `ao_vivo.sh` (atalhos da demo ao vivo), `snapshot_ref.py` (captura da API)
-- `dados/` — `snapshot_exemplo.json` (3 atos fictícios no formato AtoNoDetalhe)
-- `evidencias/` — saídas de testes e demo usadas no relatório
-- `docs/` — fluxo do código, guia e colinha da demo
-- `relatorio/` — relatório cumulativo (HTML → PDF via Chrome headless)
-- `specs/` — specs do framework BRY
+- `src/ref04/`: código do gateway, CLI do aprovador e verificador
+- `sql/`: papéis e esquema (ledger com privilégios e triggers append-only)
+- `tests/`: suíte normal e adversarial (conftest com relógio controlável)
+- `scripts/`: `demo.py` (demo automática), `ao_vivo.sh` (atalhos da demo ao vivo), `snapshot_ref.py` (captura da API)
+- `dados/`: `snapshot_exemplo.json` (3 atos fictícios no formato AtoNoDetalhe)
+- `evidencias/`: saídas de testes e demo usadas no relatório
+- `docs/`: funcionamento completo (`docs/funcionamento/`), catálogo de operações críticas, metodologia de avaliação, fluxo do código, guia e colinha da demo
+- `relatorio/`: relatório cumulativo (HTML → PDF via Chrome headless)
+- `specs/`: specs do framework BRY
 
 ## Features Implementadas
 - Política `piso-v2`: vagas de aprovação por tipo de operação e campos afetados (atributos verificados); o nível final é o máximo entre o piso e a sugestão do modelo de risco
@@ -47,12 +47,12 @@ PoC individual REF-04 (INE5448, UFSC, 2026-2): gateway de governança para opera
 - Textos para o aluno sem travessões
 
 ## Arquivos Chave
-- `src/ref04/servico.py` — criar, alterar, decidir, executar; visões
-- `src/ref04/ledger.py` — anexar eventos encadeados e assinados
-- `src/ref04/verificador.py` — verificação independente do ledger
-- `src/ref04/operacao.py` — máquina de estados derivada dos eventos
-- `src/ref04/politica.py` — piso de regras versionado
-- `src/ref04/cli.py` — CLI do aprovador (confere hashes e assina)
-- `src/ref04/api.py` — rotas FastAPI e autenticação JWT
-- `sql/001_esquema.sql` — tabelas, triggers e privilégios
-- `handoff.md` — contexto consolidado e decisões de desenho
+- `src/ref04/servico.py`: criar, alterar, decidir, executar; visões
+- `src/ref04/ledger.py`: anexar eventos encadeados e assinados
+- `src/ref04/verificador.py`: verificação independente do ledger
+- `src/ref04/operacao.py`: máquina de estados derivada dos eventos
+- `src/ref04/politica.py`: piso de regras versionado
+- `src/ref04/cli.py`: CLI do aprovador (confere hashes e assina)
+- `src/ref04/api.py`: rotas FastAPI e autenticação JWT
+- `sql/001_esquema.sql`: tabelas, triggers e privilégios
+- `docs/funcionamento/`: explicação completa do sistema, do contexto do REF às garantias e limites

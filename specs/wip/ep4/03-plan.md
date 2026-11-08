@@ -119,7 +119,7 @@ Cada seção `###` é um commit (Conventional Commits em inglês, imperativo, pr
   - Spec ref: AC-34, D1
   - Done quando: os casos `passou`, `falhou`, `pulado`, `nao_executado` e `sem_teste` são cobertos sem depender do banco
 
-- [ ] TASK-26: Commit `[ep4] add evaluation catalog and runner`
+- [x] TASK-26: Commit `[ep4] add evaluation catalog and runner`
   - Spec ref: AC-33, AC-34, AC-35
   - Done quando: `git log` mostra o commit; o runner roda contra a suíte real e reporta `completo` apenas quando todos os itens passam
 
@@ -129,7 +129,7 @@ Cada seção `###` é um commit (Conventional Commits em inglês, imperativo, pr
   - Spec ref: AC-38, AC-39, AC-40, D3
   - Done quando: cada cenário tem taxa de elevação, nível final médio, casos afetados, elevações perdidas e violações do piso; `violacoes_piso` é 0
 
-- [ ] TASK-28: Gerar `evidencias/ria02.json`, `.md` e o gráfico SVG
+- [x] TASK-28: Gerar `evidencias/ria02.json`, `.md` e o gráfico SVG
   - Spec ref: AC-39, D3
   - Done quando: os três arquivos são reproduzíveis por seed e o Markdown explica que o rótulo é sintético
   - Bloqueio: depende de `python scripts/preparar_modelo.py --n 10000 --seed 42`; smoke com 600 solicitações em `/tmp` teve 0 violações do piso
@@ -138,7 +138,7 @@ Cada seção `###` é um commit (Conventional Commits em inglês, imperativo, pr
   - Spec ref: AC-38, D3
   - Done quando: os testes não dependem do modelo treinado e cobrem os quatro cenários
 
-- [ ] TASK-30: Commit `[ep4] add ria02`
+- [x] TASK-30: Commit `[ep4] add ria02`
   - Spec ref: AC-38, AC-39, AC-40
   - Done quando: `git log` mostra o commit; testes passam; evidência gerada com o modelo completo
 
@@ -156,7 +156,7 @@ Cada seção `###` é um commit (Conventional Commits em inglês, imperativo, pr
   - Spec ref: AC-41, AC-42, D4
   - Done quando: testes cobrem precision, recall, distribuição e custo, inclusive denominador zero
 
-- [ ] TASK-34: Commit `[ep4] complete ria03`
+- [x] TASK-34: Commit `[ep4] complete ria03`
   - Spec ref: AC-41, AC-42
   - Done quando: `git log` mostra o commit; evidência gerada com o modelo completo
   - Bloqueio: a evidência oficial depende de `python scripts/preparar_modelo.py --n 10000 --seed 42`; smoke com 600 solicitações confirmou as métricas
@@ -175,34 +175,37 @@ Cada seção `###` é um commit (Conventional Commits em inglês, imperativo, pr
   - Spec ref: AC-45, D5
   - Done quando: nome, matrícula, CPF, conteúdo e identificadores de aprovador não aparecem no HTML; problemas de verificação aparecem na página
 
-- [ ] TASK-38: Commit `[ep4] add ledger visualization`
+- [x] TASK-38: Commit `[ep4] add ledger visualization`
   - Spec ref: AC-43, AC-44, AC-45
   - Done quando: `git log` mostra o commit; testes passam; página de exemplo gerada a partir da demo
-  - Nota: o commit foi feito e os testes passam; falta gerar a página de exemplo a partir da demo da S9
+  - Nota: o commit foi feito e os testes passam; página de exemplo em `evidencias/cadeia.html`, gerada em 07/11 a partir da exportação da demo (`exportado/ledger_demo.json`), com a prova do evento 47 e a auditoria da operação da cena de IA
 
 ### S9. Demo, documentação, evidências e relatório
 
-- [ ] TASK-39: Atualizar `scripts/demo.py` com `--modelo`, `--chave-modelo`, `--preparar`, `--sem-modelo`, cena de IA e cena adversarial
+- [x] TASK-39: Atualizar `scripts/demo.py` com `--modelo`, `--chave-modelo`, `--preparar`, `--sem-modelo`, cena de IA e cena adversarial
   - Spec ref: AC-49, D9
   - Done quando: modelo ausente encerra com instrução clara; `--sem-modelo` é o único modo que pula a cena; a cena de IA eleva uma OP-01 para nível 3 e exige corregedor
+  - Nota: relógio fixo da demo (início 10:00 e cena de IA às 22:00 em Brasília); o modelo é ligado só na cena 8, para as demais cenas mostrarem o piso de forma previsível. A demo grava `exportado/ledger_demo.json` antes do truncamento, entrada da página de exemplo da TASK-38. Validada com modelo temporário de 2.000 solicitações fora do repositório; `tests/test_demo.py` cobre o portão do modelo
 
 - [ ] TASK-40: Atualizar `scripts/ao_vivo.sh`, `docs/guia-da-demo.md`, `docs/comandos-da-demo.md` e `README.md` com preparação do modelo e visualização
   - Spec ref: AC-49, AC-50, D9
   - Done quando: a ordem preparar, subir, demonstrar, visualizar e verificar está documentada e os atalhos funcionam
 
-- [ ] TASK-41: Atualizar `scripts/snapshot_ref.py` para gravar `evidencias/snapshot_ref.txt` com token ausente, falha HTTP ou sucesso, sem vazar o token
+- [x] TASK-41: Atualizar `scripts/snapshot_ref.py` para gravar `evidencias/snapshot_ref.txt` com token ausente, falha HTTP ou sucesso, sem vazar o token
   - Spec ref: AC-51, D9
   - Done quando: execução sem token grava a evidência e retorna 2; execução com token grava `dados/snapshot_ref.json` e o resumo
+  - Nota: a API do staging respondeu 0 atos para o token; o snapshot vazio e a observação estão registrados na evidência
 
-- [ ] TASK-42: Preparar o modelo completo com `python scripts/preparar_modelo.py --n 10000 --seed 42` e gerar as evidências de IA
+- [x] TASK-42: Preparar o modelo completo com `python scripts/preparar_modelo.py --n 10000 --seed 42` e gerar as evidências de IA
   - Spec ref: AC-47, AC-49, D7, D9
   - Done quando: `modelos/`, `chaves/modelo.pub`, `evidencias/ia_avaliacao.*`, `ria02.*` e `ria03` usam a mesma versão de modelo
+  - Nota (07/11): o `preparar_modelo.py` reaproveitava qualquer `dados/solicitacoes_42.jsonl` existente, e o da EP3 tinha 5.000 linhas. Agora confere quantidade e seed: no caminho padrão regera, com `--dados` explícito para com a explicação (`tests/test_preparar_modelo.py`). `chaves/` pertence ao root (criada pelo container) e precisa de `chown` antes do preparo
 
-- [ ] TASK-43: Executar a demo e capturar `evidencias/demo_ep4.txt`
+- [x] TASK-43: Executar a demo e capturar `evidencias/demo_ep4.txt`
   - Spec ref: AC-49, D9
   - Done quando: a cena de IA e a cena adversarial aparecem no transcript; a versão do modelo está registrada
 
-- [ ] TASK-44: Rodar a suíte com JUnit, executar `scripts/avaliacao.py` e gerar `evidencias/testes_ep4.txt` e `evidencias/avaliacao_ep4.*`
+- [x] TASK-44: Rodar a suíte com JUnit, executar `scripts/avaliacao.py` e gerar `evidencias/testes_ep4.txt` e `evidencias/avaliacao_ep4.*`
   - Spec ref: AC-34, AC-35, AC-36, AC-37, AC-52
   - Done quando: `completo: true`; nenhum item `falhou`, `pulado`, `nao_executado` ou `sem_teste`
 
@@ -242,3 +245,7 @@ Cada seção `###` é um commit (Conventional Commits em inglês, imperativo, pr
 - **Template do Moodle:** confirmar até 12/11. Se não aparecer, o PDF segue o formato da EP1.
 - **Snapshot real:** depende de `REF_API_TOKEN` e `REF_API_URL`. Sem eles, TASK-41 grava a tentativa e a pendência segue declarada.
 - **Estabilidade com 3 seeds:** opcional. Se o prazo permitir, entra como tarefa extra depois da TASK-42, sem alterar os critérios de aceite.
+
+## Correções fora do plano
+
+- **07/11, alteração que mudava a classificação (segurança, RS04):** `_alterar_conteudo` aceitava trocar os campos sem reclassificar; uma OP-01 alterada para `registrado.nome` era executada com uma só aprovação. Corrigido com a regra `alteracao_muda_campos` (os campos da criação são imutáveis; a alteração só corrige valores), aprovada pelo aluno. Testes em `tests/test_adversarial.py`, item A-15 em `docs/metodologia-avaliacao.md`; evidências de testes, avaliação, demo e página do RF07 regeneradas (263 testes; 38 itens, 36 passaram e 2 riscos aceitos)

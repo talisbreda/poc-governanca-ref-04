@@ -1,7 +1,7 @@
 # Handoff: PoC REF-04 (INE5448, UFSC), Talis Breda
 
 > Contexto consolidado para continuar o trabalho em outra conversa.
-> Atualizado em 06/11/2026, no início da EP4. Repositório: `~/ufsc/poc/ref04-governanca/`, branch `ep3`.
+> Atualizado em 07/11/2026, durante a EP4. Repositório: `~/ufsc/poc/ref04-governanca/`, branch `ep3`.
 > A versão anterior deste arquivo (estado da EP2) está no histórico do git.
 
 ---
@@ -10,7 +10,7 @@
 
 - Leia as seções 1 a 3 antes de qualquer coisa: quem é o aluno, como ele trabalha e o que é a PoC.
 - As seções 5 a 9 descrevem o código como ele está; as seções 12 e 13 dizem o que falta e o que precisa de cuidado.
-- Fontes de verdade no repositório: `specs/CONTEXT.md`, `specs/wip/ep3/*` (discovery, spec funcional, spec técnica, plano), `docs/operacoes-criticas.md`, `relatorio/relatorio.html` (relatório cumulativo da EP3) e `evidencias/`.
+- Fontes de verdade no repositório: `specs/CONTEXT.md`, `specs/wip/ep4/*` (discovery, spec funcional, spec técnica, plano), `docs/operacoes-criticas.md`, `relatorio/relatorio.html` (relatório cumulativo) e `evidencias/`. As specs da EP3 ficam em `specs/wip/ep3/` como histórico.
 - Especificação da API do REF: `~/ufsc/poc/openapi.json` (fora do repositório, 31 rotas). Ela existe, embora o relatório e o catálogo ainda digam que não estava disponível.
 
 ---
@@ -36,13 +36,13 @@
 
 Cadência: entrega liberada na aula de terça, a aula seguinte é de dúvidas, e o vencimento é no domingo seguinte. Só a EP1 e o workshop tiveram data confirmada; as demais foram derivadas (**confirmar no Moodle**).
 
-| Etapa | Período | Situação em 06/11 |
+| Etapa | Período | Situação em 07/11 |
 |---|---|---|
 | EP1: Definição e Planejamento | 15/09 a 27/09 | entregue |
 | EP2: Arquitetura e Protótipo Inicial | 28/09 a 11/10 | entregue (`relatorio/EP2_REF04_Talis_Breda.pdf`) |
 | Apresentação intermediária | 13/10 | feita; feedback: definir "operações críticas" |
 | EP3: Desenvolvimento e Validação | 12/10 a 01/11 | PDF gerado (`relatorio/EP3_REF04_Talis_Breda.pdf`); confirmar se foi entregue e se houve feedback |
-| **EP4: Consolidação e Avaliação** | **02/11 a 15/11** | **em andamento** |
+| **EP4: Consolidação e Avaliação** | **02/11 a 15/11** | **em andamento: S0 a S8 concluídas, S9 parcial (TASK-41 feita; TASK-39 e TASK-40 pendentes)** |
 | Apresentação de consolidação | 17/11 | |
 | Ajustes finais | 18/11 a 30/11 | |
 | Workshop | 01/12 | **confirmado**, auditório da FAPEU |
@@ -80,7 +80,7 @@ Existe um template de relatório no Moodle de uso obrigatório que nunca foi obt
 
 ### 4.2 O que o REF é
 "Núcleo Autoritativo da Rede Federada (REF)": API central de uma rede federada de registro civil.
-- Staging: `https://staging-infraref.lab.rec.br/api/v1/docs`; `servers: [{"url": "/app"}]` (URL base incerta).
+- Staging: `https://staging-infraref.lab.rec.br`; `openapi.json` na raiz e `servers: [{"url": "/app"}]`. A base da API é `https://staging-infraref.lab.rec.br/app`; `/api/v1/docs` é só a documentação e não serve como base. O token de staging fornecido em 07/11 autentica, mas o tenant não tem atos: `/atos` responde 0.
 - Autenticação: Bearer JWT **da serventia** (HS256, `sub` e `tenant_id`, sem `exp`). **O REF autentica a serventia, não a pessoa.**
 - Isolamento por Row Level Security por tenant. Identidade federada da pessoa: **CPN** (handle `CPN-1` com dígito verificador). Integridade: `hash_integridade` por ato, "cadeia de custódia via SHA-256", `otc_binding` (assinatura por One-Time Code).
 - Atores declarados: serventias, entidades fiscalizadoras, terceiros e cidadãos.
@@ -109,7 +109,7 @@ O gateway fica **na frente das escritas sensíveis, dentro da serventia**. Acres
 | `divorcio`, `separacao_judicial` | OP-08 | só no catálogo |
 | Certidão de inteiro teor restrita | OP-09 (o REF tem schemas `Certidao*`, mas nenhuma rota) | só no catálogo |
 | (não existe no REF) | OP-05, cadastro de aprovador: interno ao gateway | implementada |
-| Leitura de atos e conflitos | fonte de dados ("opção A") | `FonteApiRef` pronta, nunca rodada contra a API real |
+| Leitura de atos e conflitos | fonte de dados ("opção A") | `FonteApiRef` validada contra o staging em 07/11; `/atos` respondeu 0 atos para o tenant do token. Snapshot vazio registrado em `evidencias/snapshot_ref.txt` |
 | Aceite entre serventias | **não é substituído**; só serve de evidência na motivação | fora do escopo |
 | Lavratura, anotação, vinculação | fora do escopo | |
 
@@ -124,7 +124,7 @@ Ledger do REF e ledger da REF-04 se complementam: o REF guarda a integridade **d
 
 ---
 
-## 5. Requisitos (IDs da EP1) e estado ao fim da EP3
+## 5. Requisitos (IDs da EP1) e estado atual
 
 | ID | Requisito | Estado |
 |---|---|---|
@@ -134,19 +134,19 @@ Ledger do REF e ledger da REF-04 se complementam: o REF guarda a integridade **d
 | RF04 | Executar só com quórum, reverificando na transação da escrita | Pronto no executor local |
 | RF05 | Registrar eventos e emitir checkpoint assinado da raiz de Merkle | Pronto |
 | RF06 | Verificador independente: cadeia, provas e checkpoints | Pronto |
-| RF07 | Visão operacional e de auditoria, com justificativa do quórum | Parcial: JSON com acesso por papel; visualização na EP4 |
+| RF07 | Visão operacional e de auditoria, com justificativa do quórum | Pronto na saída: JSON com acesso por papel e página estática em HTML/SVG (`scripts/visualizar.py`); falta a página de exemplo gerada pela demo |
 | RS01 | Alteração após a primeira aprovação invalida as anteriores | Pronto |
 | RS02 | Sem replay ou reutilização | Pronto |
 | RS03 | Edição, remoção, reordenação ou truncamento detectados | Pronto, com a janela após o último checkpoint |
 | RS04 | Nível final nunca abaixo do piso | Pronto, 0 violações |
 | RS05 | Chave privada do aprovador nunca transita pelo serviço | Pronto (inclusive endossos) |
 | RIA01 | Classificador calibrado (F1, Brier, ECE, diagrama) | Pronto |
-| RIA02 | Resistência à manipulação de atributos declarados | Parcial: fora do vetor por construção; medição adversarial na EP4 |
-| RIA03 | Ganho mensurável sobre o piso | Parcial: ganho preliminar medido |
-| RNF01 | Um comando; seed; snapshot versionado | Parcial: snapshot real pendente |
+| RIA02 | Resistência à manipulação de atributos declarados | Implementado em `scripts/ria02.py` com quatro cenários; smoke com 600 solicitações teve 0 violações do piso; evidência oficial pendente do modelo de 10.000 |
+| RIA03 | Ganho mensurável sobre o piso | Implementado no treino e na avaliação, com taxa de elevação, precisão, recall, distribuição e custo em aprovações; evidência oficial pendente do modelo de 10.000 |
+| RNF01 | Um comando; seed; snapshot versionado | Snapshot real tentado em 07/11; o tenant de staging não tem atos, então o snapshot ficou vazio e a evidência registra isso |
 | RNF02 | Sobrecarga por política | Pronto |
 | RNF03 | Ledger só com hashes e metadados mínimos | Pronto |
-| RNF04 | Testes normais e adversariais | Pronto, 177 testes |
+| RNF04 | Testes normais e adversariais | Pronto, 250 testes |
 
 Riscos de projeto declarados na EP1: dependência sequencial (IA depende do núcleo); classificador sem ganho sobre o piso; estouro de escopo; erro de implementação criptográfica; indisponibilidade ou mudança da API do REF; resultados otimistas por dados sintéticos.
 
@@ -205,7 +205,7 @@ Classificação pelo **atributo exato** (último segmento do caminho); campos mi
 
 ---
 
-## 8. Código (`src/ref04/`, cerca de 2.170 linhas; 177 testes)
+## 8. Código (`src/ref04/`, cerca de 2.350 linhas; 250 testes)
 
 **Stack:** Python 3.12, FastAPI 0.143, Pydantic 2.14, transitions 0.9.3, psycopg 3.3, PostgreSQL 16, cryptography 46 (Ed25519), PyJWT 2.7 (HS256), httpx 0.28, scikit-learn 1.9.1, numpy 2.5.4, joblib 1.6.0, pytest 9.1. Docker Compose.
 
@@ -221,7 +221,7 @@ Classificação pelo **atributo exato** (último segmento do caminho); campos mi
 | `servico.py` | criar, alterar, decidir, executar, cadastrar aprovador; sinais e sugestão da IA; visões; checkpoints após término |
 | `ledger.py` | `anexar()` com advisory lock 4004; `nonce_usado` busca em envelopes e em `payload.endossos` |
 | `merkle.py` | árvore RFC 6962; prova (PATH) e verificação (RFC 9162 §2.1.3.2) |
-| `checkpoints.py` | emissão assinada, prova por seq, repositório JSON Lines fora do banco |
+| `checkpoints.py` | emissão assinada, prova por seq, repositório JSON Lines fora do banco, agendador periódico |
 | `verificador.py` | verificação independente: cadeia, assinaturas, `--checkpoints`, `--prova` |
 | `bootstrap.py` | aprovadores iniciais (arquivo ou stdin), idempotente, eventos com `origem: bootstrap` |
 | `registro.py` | resolve caminhos (`registrado.X`, `nubente[UUID].X`, `genitor[UUID].X`, `bloco.X`) e aplica a operação |
@@ -232,8 +232,8 @@ Classificação pelo **atributo exato** (último segmento do caminho); campos mi
 | `migracao.py`, `db.py` | papéis e esquema; conexão |
 | `ia/atributos.py` | vetor único de atributos (treino e serviço) |
 | `ia/gerador.py` | solicitações sintéticas por seed, rótulo latente |
-| `ia/treinar.py` | treino calibrado, métricas, SVG de confiabilidade |
-| `ia/modelo.py` | carregamento com sha256, sugestão e explicação |
+| `ia/treinar.py` | treino calibrado, métricas, avaliação de elevações e custo em aprovações, SVG de confiabilidade |
+| `ia/modelo.py` | carregamento com sha256, assinatura dos metadados, sugestão e explicação |
 
 ### 8.2 Banco (`sql/000_papeis.sql`, `sql/001_esquema.sql`)
 - Tabelas: `aprovadores` (com `ativo`), `registros` (alvo local), `solicitacoes` (conteúdo com dados pessoais, fora do ledger), `eventos` (ledger), `conflitos (id_pessoa, quantidade)`.
@@ -271,6 +271,7 @@ Classificação pelo **atributo exato** (último segmento do caminho); campos mi
 ### 8.7 Merkle e checkpoints
 - Folha = `SHA256(0x00 || hash_evento)`; nó = `SHA256(0x01 || esq || dir)`; vazia = `SHA256("")`. Os prefixos separam folha de nó e evitam forjar folha com um nó interno (segunda pré-imagem). Testado contra os vetores do Certificate Transparency.
 - Checkpoint `{versao, tamanho, raiz, hash_ultimo_evento, emitido_em, assinatura}` em `checkpoints/checkpoints.jsonl`, emitido ao fim de cada operação (execução, recusa, expiração) e sob demanda. Falha de escrita gera log de erro e não desfaz a operação.
+- Checkpoint periódico em `api.py` (`AgendadorCheckpoints`): tarefa de fundo com intervalo `REF04_INTERVALO_CHECKPOINT` (padrão 300 s; `0` desliga). Emite só se o tamanho ou a raiz mudou. Testado em `tests/test_checkpoints.py`.
 - Verificador com checkpoints aponta: assinatura inválida, `truncamento` (checkpoint maior que o ledger), `checkpoint divergente` (raiz ou último evento).
 - Para a banca: **quem detecta truncamento é o checkpoint externo**; a Merkle acrescenta provas de inclusão em log₂ n (448 B para 10.000 eventos). Provas de consistência (RFC 6962) estão fora do escopo; o verificador recalcula a árvore inteira.
 
@@ -279,11 +280,23 @@ Classificação pelo **atributo exato** (último segmento do caminho); campos mi
   `escore = piso + 0,9·fora_expediente + 0,5·log(1+volume) + 0,6·recusas + 0,7·min(conflitos,3) + 0,8·(fora_expediente e volume≥5) + N(0; 0,35)`; `rótulo = max(piso, faixa(escore))`, limiares 2,2 e 3,4. Seed 42: 25,3% acima do piso. Partições 60/20/20.
 - **Atributos:** `nivel_piso, cancelamento, n_campos, tem_identidade, tem_filiacao, fora_expediente, hora_sin, hora_cos, log_volume_24h, rejeicoes_30d, conflitos, papel_*`. Sem finalidade nem justificativa.
 - **Treino:** `StandardScaler + LogisticRegression` em `CalibratedClassifierCV(cv=5)`; método escolhido pelo Brier na validação (isotonic 0,1808 contra sigmoid 0,1841). `--modelo gb` (HistGradientBoosting) existe, mas não foi avaliado. Saídas: `modelos/modelo.joblib`, `modelos/metadados.json` (sha256, atributos, coeficientes médios), `evidencias/ia_avaliacao.{json,md}`, `evidencias/ia_confiabilidade.svg` (SVG feito à mão).
-- **Serviço:** sinais calculados pelo sistema (volume e recusas por SQL sobre o ledger, conflitos pela tabela, hora em UTC−3). Grava versão do modelo, sugestão, probabilidades, sinais e os 3 atributos que mais puxaram para a classe. Sem modelo ou com sha256 errado: só o piso e `ia: {aplicada: false}`.
+- **Serviço:** sinais calculados pelo sistema (volume e recusas por SQL sobre o ledger, conflitos pela tabela, hora em UTC−3). Grava versão do modelo, sugestão, probabilidades, sinais e os 3 atributos que mais puxaram para a classe. Sem modelo, com sha256 errado, metadados sem assinatura ou assinatura inválida: só o piso e `ia: {aplicada: false}`.
+- **Metadados assinados (EP4):** `metadados.json` é canônico, com números como texto de 6 casas, e a assinatura Ed25519 cobre todos os campos exceto `assinatura`. Chave privada dedicada em `chaves_modelo/modelo.key`, fora do container; pública em `chaves/modelo.pub`, lida por `REF04_CHAVE_MODELO`. Metadados adulterados ou sem assinatura são recusados.
+- **Avaliação (RIA03):** `treinar.avaliar` calcula taxa de elevação, precisão e recall das elevações, distribuição dos níveis finais e custo em aprovações; `relatorio_md` reflete essas métricas.
+- **Modelo final:** `scripts/preparar_modelo.py --n 10000 --seed 42` gera as solicitações, treina, assina os metadados e grava em `modelos/`. Ainda não foi executado com 10.000; os smokes usam 600 solicitações em `/tmp/opencode/pm`.
+
+### 8.9 Scripts da EP4
+| Script | Papel |
+|---|---|
+| `scripts/preparar_modelo.py` | gera 10.000 solicitações com seed 42, treina, assina os metadados e grava em `modelos/` |
+| `scripts/avaliacao.py` | valida o catálogo de 38 itens, lê o JUnit e grava `evidencias/avaliacao_ep4.{json,md}` |
+| `scripts/ria02.py` | quatro cenários de manipulação, métricas, deltas e gráfico SVG |
+| `scripts/visualizar.py` | página HTML/SVG estática do RF07 a partir da exportação |
+| `scripts/snapshot_ref.py` | snapshot da API do REF com evidência de sucesso, falha ou configuração ausente, sem vazar o token |
 
 ---
 
-## 9. Resultados (EP3)
+## 9. Resultados (EP3 e EP4 parcial)
 
 **Testes:** 177 de 177 (`evidencias/testes_ep3.txt`, 26/10/2026).
 
@@ -317,6 +330,20 @@ Diagrama de confiabilidade (acurácia > confiança em todas as faixas, ou seja, 
 
 **Demo automática** (`evidencias/demo_ep3.txt`): 7 cenários (caminho feliz OP-01; alteração entre aprovações OP-02; replay e autoaprovação; filiação com `corregedor_exigido` até o corregedor aprovar; cadastro barrado e depois efetivado; UPDATE direto barrado; truncamento de 3 eventos detectado após checkpoint sob demanda). Ao final: 31 eventos, 8 bloqueios, 4 checkpoints. **Não tem cena de IA.** A demo ao vivo (`scripts/ao_vivo.sh`) tem: sobe sem modelo e `ativar_ia` liga o classificador para uma cena final.
 
+### EP4 parcial (07/11, antes do modelo de 10.000)
+| Item | Resultado |
+|---|---|
+| Suíte completa | 250 testes passando |
+| Catálogo de avaliação | 38 itens (A-15 acrescentado em 07/11); na última execução do runner, 36 passaram e 2 riscos aceitos |
+| RIA02, smoke com 600 solicitações | 110 no holdout, 4 cenários, 0 violações do piso |
+| RIA03, smoke com 600 solicitações | taxa de elevação 18,2%, precisão 95,0%, recall 70,4%, 25 aprovações extras, 0 violações |
+| RF07 | 11 testes do visualizador; página íntegra, sem checkpoints, vazia, adulterada e prova fora do checkpoint cobertas |
+| Snapshot real | token aceito em 07/11, mas o tenant de staging tem 0 atos; snapshot vazio e evidência registrados |
+| Modelo oficial | pendente de `scripts/preparar_modelo.py --n 10000 --seed 42` |
+| Evidências oficiais | RIA02, RIA03, demo e PDF pendentes do modelo oficial |
+
+Os números de RIA02 e RIA03 acima são smoke, não evidência oficial. O modelo de 600 solicitações fica em `/tmp/opencode/pm` e não é versionado.
+
 ---
 
 ## 10. Como rodar
@@ -326,13 +353,20 @@ cp .env.example .env                 # ajustar REF04_JWT_SECRET
 docker compose up --build -d         # Postgres + migração + carga + (bootstrap se REF04_BOOTSTRAP) + API :8000
 python3 -m venv .venv && .venv/bin/pip install -e ".[teste]"
 docker compose exec db createdb -U postgres ref04_test
-.venv/bin/python -m pytest -q                       # 177 testes (DSNs: REF04_DSN_ADMIN_TESTE, REF04_DSN_TESTE)
+.venv/bin/python -m pytest -q                       # 250 testes (DSNs: REF04_DSN_ADMIN_TESTE, REF04_DSN_TESTE)
+.venv/bin/python scripts/preparar_modelo.py --n 10000 --seed 42   # modelo oficial, uma vez
 .venv/bin/python scripts/demo.py                    # demo automática, banco ref04_demo
+.venv/bin/python scripts/ria02.py                   # cenários de manipulação
+.venv/bin/python scripts/avaliacao.py               # catálogo e evidência de avaliação
+.venv/bin/python scripts/visualizar.py --exportacao exportado/ledger.json
+.venv/bin/python scripts/snapshot_ref.py            # snapshot real, grava a tentativa em evidencias/
 .venv/bin/python -m ref04.ia.gerador --seed 42 --n 5000 --saida dados/solicitacoes_42.jsonl
 .venv/bin/python -m ref04.ia.treinar --dados dados/solicitacoes_42.jsonl
 .venv/bin/python scripts/metricas.py                # banco ref04_metricas
 source scripts/ao_vivo.sh && reiniciar              # demo ao vivo (zsh), ver docs/guia-da-demo.md
 ```
+
+`REF_API_URL` no staging é `https://staging-infraref.lab.rec.br/app`. A URL `/api/v1/docs` é só a documentação e retorna 404 quando usada como base da API. O `scripts/snapshot_ref.py` lê as variáveis do ambiente e não carrega o `.env` sozinho; exporte antes com `set -a; source .env; set +a`.
 
 Verificação independente:
 ```bash
@@ -353,6 +387,15 @@ Fora do git (`.gitignore`): `.env`, `chaves/`, `chaves_aprovadores/`, `chaves_mo
 ## 11. Histórico do git (branch `ep3`, ainda não mesclada em `main`)
 
 ```
+c687ec6 [ep4]feat: add ledger visualization
+ba31260 [ep4]feat: complete ria03
+c38d13f [ep4]feat: add ria02
+b8f30b9 [ep4]feat: add evaluation catalog and runner
+d630a3b [ep4]test: add failure scenarios
+6f94da4 [ep4]feat: add periodic checkpoint
+9979f98 [ep4]feat: sign model metadata
+3db5773 [ep4]refactor: remove compatibility with piso-v1
+129a1dc [ep4]docs: add EP4 specs and update handoff
 e60669f [ep3]docs: defer real REF API snapshot to EP4
 0049c03 [ep3]docs: update demo, guides and report for EP3
 c5ac3e2 [ep3]feat: add first EP3 metrics for overhead and verification cost
@@ -367,7 +410,9 @@ b297e00 [ep3]feat: add governed approver registration with endorsements
 13c05c5 [main]chore: add REF-04 PoC state at EP2
 ```
 
-A spec da EP3 continua em `specs/wip/ep3/` (todas as tarefas feitas, exceto a TASK-25). Mover para `specs/done/ep3/` ao fechar (`/bry-finish`). A EP4 está em `specs/wip/ep4/`: `discovery.md`, `01-spec-functional.md` (aprovada), `02-spec-tech.md` (aprovada) e `03-plan.md` (ready, 48 tarefas em 10 seções). Os commits da EP4 usam o prefixo `[ep4]`.
+A spec da EP3 continua em `specs/wip/ep3/` (todas as tarefas feitas, exceto a TASK-25). Mover para `specs/done/ep3/` ao fechar (`/bry-finish`). A EP4 está em `specs/wip/ep4/`: `discovery.md`, `01-spec-functional.md` (aprovada), `02-spec-tech.md` (aprovada) e `03-plan.md` (48 tarefas em 10 seções; S0 a S8 concluídas e S9 parcial). Os commits da EP4 usam o prefixo `[ep4]`.
+
+Em 07/11, a TASK-41 (`scripts/snapshot_ref.py` e `tests/test_snapshot_ref.py`) está implementada e com a evidência real gerada, mas ainda não commitada. O commit da visualização (`c687ec6`) deixou a TASK-38 aberta porque a página de exemplo depende da demo da S9.
 
 ---
 
@@ -389,27 +434,32 @@ Alternativas, se recusar:
 
 Trocar custa pouco: a mudança fica em `vagas_do_nivel()`, no bootstrap e nos testes de independência. Ideia de trabalho futuro: a corregedoria como custódia dos checkpoints.
 
-### 12.2 Decisões fechadas em 06/11 para a EP4
+### 12.2 Decisões fechadas para a EP4 (06/11 e 07/11)
 - **RIA02:** medir a manipulação dos sinais calculados, com quatro cenários: horário comercial, volume dividido entre colegas, outro escrevente submetendo e a combinação dos três. O rótulo latente do gerador é a referência sintética, além da taxa de elevação e do nível final. O ataque consegue no máximo evitar elevações, nunca furar o piso.
 - **RIA03:** fechar com a análise completa do modelo calibrado atual, incluindo precisão e recall das elevações e custo em aprovações. A comparação com gradient boosting fica fora desta rodada.
 - **RF07:** página HTML/SVG estática gerada por script a partir da exportação, offline, com cadeia, checkpoints, raiz, prova e auditoria. Sem frontend servido pela API.
 - **Checkpoints periódicos:** em escopo, com tarefa de fundo, intervalo padrão de 300 segundos e `REF04_INTERVALO_CHECKPOINT=0` para desligar.
 - **Assinatura dos metadados do modelo:** em escopo, com chave dedicada. A privada fica em `chaves_modelo/modelo.key`, fora do serviço; a pública em `chaves/modelo.pub`, lida por `REF04_CHAVE_MODELO`.
 - **Remoção da compatibilidade com a política antiga:** em escopo, em `operacao.py`, `servico.py` e no teste de ledger misto.
-- **Snapshot real da API do REF:** documentar a tentativa sem o token. O aluno fornece o token quando necessário.
+- **Snapshot real da API do REF:** token e URL fornecidos em 07/11. A base correta é `https://staging-infraref.lab.rec.br/app`; a autenticação funcionou, mas o tenant retornou 0 atos em `/atos`. O snapshot vazio e a evidência foram gerados. Se houver token de outro tenant com atos, repetir a captura.
 - **Modelo final:** 10.000 solicitações, seed 42, preparado por `scripts/preparar_modelo.py`, usado no relatório e na demo. O aluno faz o treinamento depois.
 - **Relatório e demo:** cobrir os itens obrigatórios da EP4, com cena de IA e cena adversarial.
+- **Implementado até 07/11:** remoção da compatibilidade com a política antiga, assinatura dos metadados do modelo, checkpoint periódico, catálogo de falhas, runner de avaliação, RIA02, RIA03 e visualização do RF07. A evidência oficial de RIA02 e RIA03 continua dependendo do modelo de 10.000.
 
-### 12.3 Encontrados em revisão (ainda não tratados)
+### 12.3 Encontrados em revisão
 - **Erro no relatório da EP3 (seção 12.3):** diz que o modelo é "um pouco sobreconfiante na faixa de 0,6 a 0,7". Pelos dados, ele é **subconfiante** em todas as faixas (acurácia acima da confiança), mais na faixa de 0,5 a 0,6. Corrigir na EP4.
 - **Relatório, seção 2:** reformular o "gate de aprovação existente" (ver 4.5).
-- **`openapi.json` disponível:** o relatório (seção 16) e o catálogo dizem que não estava. Dá para ancorar OP-06 a OP-09 nos tipos reais de `AverbacaoTipo`. Há tipos sensíveis fora do catálogo: `adocao`, `morte_presumida`, `ausencia`, `nulidade_anulacao_casamento`. Ampliar o catálogo é escopo: **perguntar**.
+- **`openapi.json` disponível (parcialmente resolvido em 07/11):** o relatório (seção 16) e o catálogo dizem que não estava. O `openapi.json` foi consultado, a base `/app` foi confirmada e os schemas de `/atos`, `/atos/{matricula}` e `/pessoas/{id}/conflitos` foram verificados. Ancorar OP-06 a OP-09 nos tipos reais de `AverbacaoTipo` continua pendente. Há tipos sensíveis fora do catálogo: `adocao`, `morte_presumida`, `ausencia`, `nulidade_anulacao_casamento`. Ampliar o catálogo é escopo: **perguntar**.
 - **sha256 do modelo (resolvido na EP4, D7):** `metadados.json` passa a ser assinado por chave dedicada, com a privada fora do serviço. A conferência continua pegando corrupção e passa a detectar troca de metadados sem a chave. Root no host com acesso à chave privada ainda consegue forjar, e isso fica declarado.
 - **Verificador independente não confere assinaturas dos endossos** em `aprovador_registrado` com `origem: endossos` (só as de aprovação e recusa). Nenhum AC pede; declarar ou implementar.
 - **Checkpoint fora do banco, mas na mesma máquina:** protege contra o superusuário do Postgres, não contra root no host com a chave do serviço. Em produção, publicar em outro domínio de confiança. Já está no relatório como risco residual (d).
 - **`corregedor_exigido`** só aparece quando o corregedor é a única vaga pendente; faltando substituto e corregedor, o motivo é `estado_invalido:em_aprovacao`. Conforme a spec, mas pode surgir numa demo.
-- **Demo automática sem cena de IA (resolvido na EP4, D9):** a demo passa a usar o mesmo modelo completo do relatório e inclui a cena com OP-01 elevada para nível 3 exigindo corregedor, além da cena adversarial.
+- **Demo automática sem cena de IA (decidido na EP4, D9; implementação pendente):** a demo deve usar o mesmo modelo completo do relatório e incluir a cena com OP-01 elevada para nível 3 exigindo corregedor, além da cena adversarial. A TASK-39 ainda não foi feita.
 - **Eventos antigos com `ref_alvo` sem chave** permanecem reversíveis (não se reescreve o ledger). Na prática a demo recria o banco.
+- **URL do staging (resolvido em 07/11):** a URL `/api/v1/docs` é a documentação e retorna 404 como base. A API está em `/app`, conforme o `servers` do `openapi.json`.
+- **Tenant de staging sem atos (07/11):** o token autentica, mas `/atos`, `/averbacoes`, `/anotacoes`, `/comunicacoes` e `/vinculacoes` retornam 0. O snapshot real ficou vazio; a evidência registra a observação.
+- **Formato dos conflitos (resolvido em 07/11):** o `openapi.json` confirma que `/pessoas/{id_pessoa}/conflitos` devolve uma lista de `ConflitoHistorico`. O docstring de `FonteApiRef.conflitos_de` ainda fala em formato não confirmado e pode ser simplificado.
+- **Página de exemplo do RF07 (aberta):** a TASK-38 continua pendente porque a página de exemplo deve ser gerada a partir da demo da S9.
 
 ---
 
@@ -423,6 +473,7 @@ Trocar custa pouco: a mudança fica em `vagas_do_nivel()`, no bootstrap e nos te
 - Janela de truncamento após o último checkpoint.
 - Federação simulada; carimbo de tempo próprio; chaves em arquivo sem HSM; JWT local.
 - Latência medida em processo, sem rede.
+- **Snapshot real vazio:** o token de staging autentica, mas o tenant não tem atos. O snapshot real ficou vazio; treino e demo usam o `snapshot_exemplo.json` sintético.
 - Dados sintéticos ou simulados; nenhum dado produtivo.
 
 ---
@@ -430,3 +481,46 @@ Trocar custa pouco: a mudança fica em `vagas_do_nivel()`, no bootstrap e nos te
 ## 14. Outro trabalho da disciplina (fora deste repositório)
 
 Análise crítica do artigo DLBAC, "Toward Deep Learning Based Access Control" (Nobi et al., CODASPY). Regras próprias: ABNT, seção de limitações valendo 25%, análise original do aluno. Não misturar com a PoC.
+
+---
+
+## 15. Estado da EP4 em 07/11 e próximos passos
+
+### Concluído e commitado
+- Specs da EP4 aprovadas e plano de 48 tarefas em `specs/wip/ep4/`.
+- S0 a S8: remoção da compatibilidade com a política antiga, assinatura dos metadados do modelo, checkpoint periódico, catálogo de falhas, runner de avaliação, RIA02, RIA03 e visualização do RF07.
+- Commits `3db5773` a `c687ec6`, todos com prefixo `[ep4]`.
+- Suíte completa com 250 testes.
+- Evidências já geradas: `evidencias/avaliacao_ep4.{json,md}` e `evidencias/snapshot_ref.txt`.
+
+### Implementado em 07/11, ainda não commitado
+- TASK-41: `scripts/snapshot_ref.py` reescrito, `tests/test_snapshot_ref.py` com 8 testes e `evidencias/snapshot_ref.txt`.
+- `.env` local corrigido para `REF_API_URL=https://staging-infraref.lab.rec.br/app`.
+- Snapshot real gerado em `dados/snapshot_ref.json`, com 0 atos e observação registrada.
+
+### Pendente sem depender do modelo
+- TASK-39: atualizar `scripts/demo.py` com `--modelo`, `--chave-modelo`, `--preparar`, `--sem-modelo`, cena de IA e cena adversarial.
+- TASK-40: atualizar `scripts/ao_vivo.sh`, `docs/guia-da-demo.md`, `docs/comandos-da-demo.md` e `README.md`.
+- TASK-45: preparar a estrutura do relatório e as seções da EP4.
+- TASK-47: revisão final de escopo e segurança.
+
+### Bloqueado pelo modelo de 10.000
+- TASK-28: evidências oficiais de RIA02.
+- TASK-42: `python scripts/preparar_modelo.py --n 10000 --seed 42`.
+- TASK-43: executar a demo e capturar `evidencias/demo_ep4.txt`.
+- TASK-44: rodar a suíte com JUnit e o `scripts/avaliacao.py`.
+- TASK-45 e TASK-46: fechar resultados e gerar o PDF.
+- TASK-30, TASK-34, TASK-38 e TASK-48: fechar os commits e a árvore de trabalho depois das evidências.
+- A TASK-38 também depende da página de exemplo gerada pela demo.
+
+### Ordem sugerida
+1. TASK-39 e TASK-40.
+2. Aluno roda o modelo de 10.000 com seed 42.
+3. Gerar RIA02, RIA03, demo, avaliação e página de exemplo.
+4. Atualizar o relatório, gerar o PDF e fazer a revisão final.
+5. Commit `[ep4] add ep4 evidence and report` e limpeza da árvore.
+
+### Pendências externas
+- Template do Moodle: tentar obter até 12/11.
+- Snapshot com atos reais: o tenant atual não tem dados; se houver outro token, repetir a captura.
+- **Serventias com só 2 pessoas (aguardando o tutor, perguntado em 07/11):** o tutor disse que a maioria das serventias tem só oficial e substituto. No desenho atual, nesses casos o nível 2 e o nível 3 nunca atingem quórum: quem pede é um dos dois, não pode aprovar, e a vaga do seu papel fica impossível de ocupar (o mesmo vale para o oficial pedindo em qualquer serventia). Proposta (opção A): o pedido assinado pelo solicitante ocupa a vaga do próprio papel, exigindo sempre ao menos uma aprovação de outra pessoa. O aluno perguntou ao tutor se a exceção pode valer só para serventias de 2 pessoas. Critérios discutidos: por tamanho (2 aprovadores ativos) ou por vaga impossível (só quando nenhuma outra pessoa ativa ocupa a vaga). Condições: decisão tomada na criação e gravada em `operacao_criada`; nível 1 nunca autoaprovável; solicitante passa a assinar o pedido na CLI; desativação de aprovador vira operação governada (hoje só existe por SQL), senão reduzir o número de pessoas abriria a exceção. Alternativas descartadas: corregedor como reserva (gargalo nacional) e oficial de outra serventia (contra o isolamento do REF). Nada implementado; exige atualizar a spec antes.

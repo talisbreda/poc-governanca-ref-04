@@ -14,7 +14,7 @@ Levar a PoC a "funcional nos componentes principais" (expectativa da EP3) e fech
 3. **Árvore de Merkle, checkpoints assinados exportados para fora do banco e provas de inclusão**; o verificador passa a detectar truncamento.
 
 **P2**
-4. **Gerador de solicitações com seed** sobre atos do snapshot, com rótulo latente separado do piso (decisão de desenho 1 do handoff).
+4. **Gerador de solicitações com seed** sobre atos do snapshot, com rótulo latente separado do piso: o piso usa só atributos verificados (tipo de operação e campos), e o rótulo vem de uma função latente diferente, com sinais de contexto e ruído, que nunca fica abaixo do piso.
 5. **Classificador calibrado** (regressão logística como baseline; gradient boosting se houver tempo) com `CalibratedClassifierCV`, integrado como quórum final = máximo entre piso e sugestão, com explicação por regras e atributos.
 
 **P3**
