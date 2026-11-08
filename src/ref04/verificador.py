@@ -3,8 +3,9 @@
 Não depende do serviço: recebe os eventos exportados (JSON Lines), a chave pública do serviço
 e, opcionalmente, os checkpoints assinados guardados fora do banco. Detecta edição, remoção,
 reordenação e reassinatura indevida de eventos, confere a assinatura de cada aprovador com a
-chave registrada no próprio ledger e, com os checkpoints, detecta truncamento (remoção dos
-últimos eventos) e valida provas de inclusão. Eventos posteriores ao último checkpoint ficam
+chave registrada no próprio ledger, confere que o solicitante só decidiu nas operações em que
+a exceção de quórum foi registrada na criação (e só na vaga dela) e, com os checkpoints, detecta
+truncamento (remoção dos últimos eventos) e valida provas de inclusão. Eventos posteriores ao último checkpoint ficam
 fora dessa garantia (janela declarada).
 """
 import argparse
@@ -34,7 +35,7 @@ def verificar_cadeia(eventos: list[dict], chave_servico_b64: str, checkpoints: l
     for problema in verificar_checkpoints(eventos, checkpoints or [], chave_servico_b64):
         if problema not in rel.problemas:   # checkpoints de mesmo tamanho repetiriam a mensagem
             rel.problemas.append(problema)
-    esperado, anterior, chaves = 1, GENESE, {}
+    esperado, anterior, chaves, operacoes = 1, GENESE, {}, {}
     for ev in sorted(eventos, key=lambda e: e["seq"]):
         s = ev["seq"]
         if s != esperado:
@@ -46,12 +47,23 @@ def verificar_cadeia(eventos: list[dict], chave_servico_b64: str, checkpoints: l
         if not verificar(chave_servico_b64, ev["hash_evento"].encode(), ev["assinatura_servico"]):
             rel.problemas.append(f"assinatura do serviço inválida em seq {s}")
         p = ev["payload"]
+        solicitante, excecao = operacoes.get(ev["id_operacao"], (None, None))
         if ev["tipo"] == "aprovador_registrado":
             chaves[p["aprovador_id"]] = p["chave_publica"]
+        elif ev["tipo"] == "operacao_criada":
+            operacoes[ev["id_operacao"]] = (p.get("solicitante_id"), p.get("excecao"))
         elif ev["tipo"] in ("aprovacao_registrada", "recusa_registrada"):
             chave = chaves.get(p["envelope"]["aprovador_id"])
             if not chave or not verificar(chave, canonico(p["envelope"]), p["assinatura"]):
                 rel.problemas.append(f"assinatura do aprovador inválida em seq {s}")
+            if p["envelope"]["aprovador_id"] == solicitante:
+                if not excecao:
+                    rel.problemas.append(f"decisão do solicitante sem exceção registrada em seq {s}")
+                elif p.get("vaga") != excecao["vaga"]:
+                    rel.problemas.append(f"decisão do solicitante fora da vaga da exceção em seq {s}")
+        elif ev["tipo"] == "operacao_executada" and solicitante:
+            if set(p.get("aprovadores") or []) <= {solicitante}:
+                rel.problemas.append(f"execução sem aprovador diferente do solicitante em seq {s}")
         esperado, anterior = s + 1, ev["hash_evento"]
     return rel
 

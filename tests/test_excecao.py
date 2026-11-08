@@ -7,6 +7,8 @@ from psycopg.types.json import Jsonb
 
 from ref04 import cripto
 from ref04.canonico import hash_canonico
+from ref04.ledger import GENESE, corpo_do_evento
+from ref04.verificador import verificar_cadeia
 from ref04.ia import atributos
 from ref04.ia.modelo import ModeloRisco
 from ref04.politica import excecao_do_solicitante, regra_da_excecao, vagas_do_nivel
@@ -249,3 +251,65 @@ def test_deve_bloquear_o_solicitante_quando_a_vaga_nao_e_a_da_excecao(amb):
     r = amb.decidir(id_op, "ana")
 
     assert _bloqueio(r) == "vaga_fora_da_excecao"
+
+
+# ---------- verificador independente ----------
+def _ledger_com_excecao(amb):
+    _serventia_de_duas_pessoas(amb)
+    op = _pedir(amb, "ana", "oficial", NOME)
+    amb.decidir(op["id_operacao"], "ana")
+    amb.decidir(op["id_operacao"], "bruno")
+    amb.executar(op["id_operacao"])
+    return [dict(e) for e in amb.servico.exportar_ledger()]
+
+
+def _reassinar(amb, eventos):
+    """Refaz o encadeamento e a assinatura com a chave do serviço, como faria quem a obteve. Assim só a
+    checagem da exceção pode acusar a adulteração."""
+    anterior = GENESE
+    for ev in eventos:
+        ev["hash_anterior"] = anterior
+        ev["hash_evento"] = hash_canonico(corpo_do_evento(ev))
+        ev["assinatura_servico"] = cripto.assinar(amb.servico.chave_servico, ev["hash_evento"].encode())
+        anterior = ev["hash_evento"]
+    return eventos
+
+
+def _primeiro(eventos, tipo, aprovador=None):
+    return next(e for e in eventos if e["tipo"] == tipo
+                and (aprovador is None or e["payload"]["envelope"]["aprovador_id"] == aprovador))
+
+
+def test_deve_considerar_integro_o_ledger_com_excecao_produzido_pelo_servico(amb):
+    eventos = _ledger_com_excecao(amb)
+
+    rel = verificar_cadeia(eventos, amb.servico.chave_publica_servico)
+
+    assert rel.integro, rel.problemas
+
+
+def test_deve_apontar_decisao_do_solicitante_quando_a_criacao_nao_registra_excecao(amb):
+    eventos = _ledger_com_excecao(amb)
+    _primeiro(eventos, "operacao_criada")["payload"]["excecao"] = None
+
+    rel = verificar_cadeia(_reassinar(amb, eventos), amb.servico.chave_publica_servico)
+
+    assert any("decisão do solicitante sem exceção registrada" in p for p in rel.problemas)
+
+
+def test_deve_apontar_decisao_do_solicitante_quando_ocupa_outra_vaga(amb):
+    eventos = _ledger_com_excecao(amb)
+    _primeiro(eventos, "aprovacao_registrada", "ana")["payload"]["vaga"] = 1
+
+    rel = verificar_cadeia(_reassinar(amb, eventos), amb.servico.chave_publica_servico)
+
+    assert any("fora da vaga da exceção" in p for p in rel.problemas)
+
+
+def test_deve_apontar_execucao_quando_o_unico_aprovador_e_o_solicitante(amb):
+    eventos = _ledger_com_excecao(amb)
+    _primeiro(eventos, "operacao_executada")["payload"]["aprovadores"] = ["ana"]
+
+    rel = verificar_cadeia(_reassinar(amb, eventos), amb.servico.chave_publica_servico)
+
+    assert any("execução sem aprovador diferente do solicitante" in p for p in rel.problemas)

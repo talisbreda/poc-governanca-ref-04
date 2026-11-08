@@ -61,7 +61,7 @@
 
 ### Verificador independente
 
-- [ ] TASK-07: Acrescentar a `verificar_cadeia` as três checagens da exceção
+- [x] TASK-07: Acrescentar a `verificar_cadeia` as três checagens da exceção
   - Spec ref: AC-11; D5
   - Done quando:
     - um ledger produzido pelo serviço com exceção (fluxos 1 e 2) é íntegro;
