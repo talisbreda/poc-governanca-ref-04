@@ -1,11 +1,13 @@
 # Comandos da demo
 
+Ordem: preparar, subir, demonstrar, visualizar e verificar.
+
 ## Preparação
 
 ```bash
 cd ~/ufsc/poc/ref04-governanca
-docker compose up -d
 source scripts/ao_vivo.sh
+preparar_modelo
 reiniciar
 ```
 
@@ -13,6 +15,8 @@ reiniciar
 
 ```bash
 demo_automatica
+OP_IA=$(jq -r '.eventos[] | select(.seq==48) | .id_operacao' exportado/ledger_demo.json)
+visualizar_demo 48 $OP_IA
 ```
 
 ## Cena 1: cadastro governado
@@ -103,6 +107,7 @@ curl -s $API/ledger/verificacao | jq -c .
 psql_app "DELETE FROM eventos"; psql_admin "DELETE FROM eventos"
 checkpoint
 exportar
+visualizar 5
 verificar
 prova 5
 ```

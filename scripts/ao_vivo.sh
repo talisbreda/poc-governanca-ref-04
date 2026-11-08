@@ -1,5 +1,6 @@
 # Atalhos para a demonstração ao vivo (zsh ou bash). Ver docs/guia-da-demo.md.
-#   cd ref04-governanca && source scripts/ao_vivo.sh && reiniciar
+#   cd ref04-governanca && source scripts/ao_vivo.sh && preparar_modelo && reiniciar
+# Ordem: preparar_modelo, reiniciar (sobe tudo), cenas, exportar, visualizar, verificar.
 # Requer: docker compose, .venv com o pacote instalado, jq e curl.
 
 RAIZ=$PWD
@@ -31,6 +32,16 @@ psql_app()   { _dc exec -T db psql -U ref04_app -d ref04 -c "$1"; }
 _esperar_api() { until curl -sf $API/ledger/verificacao > /dev/null; do sleep 1; done; }
 _pub() { ref04-aprovador chaves --id "$1" --dir "$CHAVES" | jq -r .chave_publica; }
 
+# Prepara o modelo de risco assinado (10.000 solicitações, seed 42), o mesmo do relatório e da demo
+# automática. Se já houver um modelo válido, só o reaproveita.
+preparar_modelo() {
+  if [ ! -w "$RAIZ/chaves" ] || { [ -e "$RAIZ/chaves/modelo.pub" ] && [ ! -w "$RAIZ/chaves/modelo.pub" ]; }; then
+    echo "chaves/ pertence a outro usuário (criada pelo container). Rode: sudo chown -R \$USER chaves"
+    return 1
+  fi
+  python "$RAIZ/scripts/preparar_modelo.py" --n 10000 --seed 42
+}
+
 # Gera as chaves dos aprovadores iniciais no host e faz o bootstrap pela entrada padrão do container.
 preparar() {
   mkdir -p "$EXP"
@@ -44,10 +55,13 @@ preparar() {
     | _dc exec -T app python -m ref04.bootstrap -
 }
 
-# Apaga o banco e sobe tudo de novo, sem o modelo de risco (cenas previsíveis), com o bootstrap feito.
+# Apaga o banco e os checkpoints e sobe tudo de novo, sem o modelo de risco (cenas previsíveis), com o
+# bootstrap feito. Os checkpoints ficam fora do banco e pertencem ao container: sem apagá-los, os de um
+# ensaio anterior acusariam truncamento no ledger novo. Reconstrói a imagem, para a API rodar o código atual.
 reiniciar() {
   _dc down -v
-  REF04_MODELO_ATIVO=sem-modelo _dc up -d
+  _dc run --rm --no-deps -T app rm -f /app/checkpoints/checkpoints.jsonl
+  REF04_MODELO_ATIVO=sem-modelo _dc up -d --build
   _esperar_api
   rm -rf "$EXP"
   preparar
@@ -56,6 +70,10 @@ reiniciar() {
 
 # Liga o classificador de risco sem apagar o banco (reinicia só a API).
 ativar_ia() {
+  if [ ! -f "$RAIZ/modelos/metadados.json" ] || [ ! -f "$RAIZ/chaves/modelo.pub" ]; then
+    echo "Modelo de risco ausente: rode preparar_modelo antes."
+    return 1
+  fi
   REF04_MODELO_ATIVO=modelos _dc up -d --force-recreate app
   _esperar_api
   echo "IA ligada: nível final = max(piso, sugestão)."
@@ -157,6 +175,21 @@ verificar() {
   ref04-verificador "$ledger" --chave-servico "$CHAVE_SERVICO" --checkpoints "$EXP/checkpoints.jsonl" "$@"
 }
 
+# Página estática da cadeia (RF07), gerada só com dados públicos e aberta no navegador.
+# Uso: visualizar [SEQ [OP]] (última exportação da API)   |   visualizar_demo [SEQ [OP]] (demo automática)
+_visualizar() {
+  local exportacao=$1 cps=$2 saida=$3
+  shift 3
+  local args=(--exportacao "$exportacao" --checkpoints "$cps" --saida "$saida")
+  [ -n "$1" ] && args+=(--seq "$1")
+  [ -n "$2" ] && args+=(--operacao "$2")
+  python "$RAIZ/scripts/visualizar.py" "${args[@]}" || return 1
+  if command -v xdg-open > /dev/null; then (xdg-open "$saida" > /dev/null 2>&1 &); fi
+}
+visualizar()      { _visualizar "$EXP/exportacao.json" "$EXP/checkpoints.jsonl" "$EXP/cadeia.html" "$@"; }
+visualizar_demo() { _visualizar "$EXP/ledger_demo.json" "$EXP/checkpoints_demo/checkpoints.jsonl" \
+                                "$EXP/cadeia_demo.html" "$@"; }
+
 # Prova de inclusão do evento SEQ, verificada offline contra os checkpoints. Uso: prova SEQ
 prova() {
   curl -s $API/ledger/provas/$1 > "$EXP/prova_$1.json"
@@ -164,10 +197,11 @@ prova() {
   verificar "$EXP/ledger.jsonl" --prova "$EXP/prova_$1.json"
 }
 
-# Roda scripts/demo.py num banco separado (ref04_demo), sem mexer no banco da API.
+# Roda scripts/demo.py no host, num banco separado (ref04_demo), sem mexer no banco da API. Usa o
+# modelo de preparar_modelo; a exportação fica em exportado/ledger_demo.json (ver visualizar_demo).
+# Uso: demo_automatica [--sem-modelo]
 demo_automatica() {
-  _dc exec -T -e REF04_DSN_ADMIN=postgresql://postgres:postgres@db/ref04_demo \
-    -e REF04_DSN=postgresql://ref04_app:ref04@db/ref04_demo app python -W ignore scripts/demo.py
+  python -W ignore "$RAIZ/scripts/demo.py" "$@"
 }
 
-echo "Atalhos carregados. API em $API. Para começar do zero: reiniciar"
+echo "Atalhos carregados. API em $API. Antes de começar: preparar_modelo (uma vez) e reiniciar"

@@ -7,6 +7,8 @@ Como preparar o ambiente e demonstrar cada parte da PoC. Para entender o que aco
 | **Demo automática** (`scripts/demo.py`) | cerca de 2 min | apresentação curta, ou plano B se algo falhar ao vivo |
 | **Demo ao vivo** (atalhos de `scripts/ao_vivo.sh`) | 12 a 18 min | mostrar servidor, CLI dos aprovadores e verificador como peças separadas |
 
+A ordem é sempre a mesma: **preparar** o modelo de risco (uma vez), **subir** o ambiente, **demonstrar**, **visualizar** a cadeia numa página estática e **verificar** com o verificador independente.
+
 ---
 
 ## 1. Preparação (uma vez, antes da apresentação)
@@ -16,9 +18,11 @@ cd ~/ufsc/poc/ref04-governanca
 cp -n .env.example .env                       # se ainda não existir; troque REF04_JWT_SECRET
 docker compose up --build -d                  # Postgres + migração + carga + API em :8000
 python3 -m venv .venv && .venv/bin/pip install -e ".[teste]"   # CLI e verificador no host
-.venv/bin/python -m ref04.ia.gerador --seed 42 --n 5000 --saida dados/solicitacoes_42.jsonl
-.venv/bin/python -m ref04.ia.treinar --dados dados/solicitacoes_42.jsonl   # modelos/ e evidencias/
+source scripts/ao_vivo.sh
+preparar_modelo                               # modelo de risco assinado: 10.000 solicitações, seed 42
 ```
+
+`preparar_modelo` roda `scripts/preparar_modelo.py --n 10000 --seed 42`. É o mesmo modelo do relatório e da demo automática; não existe modelo menor só para a demo. O script gera as solicitações sintéticas, treina, assina os metadados com a chave privada de `chaves_modelo/` e grava a pública em `chaves/modelo.pub`. Na segunda vez, só confere a assinatura e reaproveita o modelo. Um modelo treinado direto com `ref04.ia.treinar` fica sem assinatura, e o serviço o recusa de propósito.
 
 A CLI dos aprovadores e o verificador rodam **no host**, fora do container do servidor: as chaves dos aprovadores ficam em `chaves_aprovadores/` e a verificação usa só o que é público.
 
@@ -32,7 +36,7 @@ reiniciar                     # zera o banco, sobe a API sem IA e faz o bootstra
 **Checklist do dia:**
 
 - [ ] `docker compose ps` mostra `app` e `db` no ar
-- [ ] `modelos/modelo.joblib` existe (para a cena da IA)
+- [ ] `preparar_modelo` responde "já está assinado e válido" (para a cena da IA e a demo automática)
 - [ ] roteiro ensaiado uma vez; `reiniciar` antes de apresentar
 - [ ] terminal com fonte grande; navegador em http://localhost:8000/docs
 - [ ] `demo_automatica` testada (plano B)
@@ -55,7 +59,8 @@ Todas as operações são sobre o ato de nascimento `111111015520261000012000000
 
 | Atalho | O que faz |
 |---|---|
-| `reiniciar` | zera o banco, sobe a API **sem IA** e faz o bootstrap (chaves geradas no host) |
+| `preparar_modelo` | prepara ou reaproveita o modelo de risco assinado (uma vez, antes de tudo) |
+| `reiniciar` | zera o banco e os checkpoints, reconstrói e sobe a API **sem IA** e faz o bootstrap (chaves geradas no host) |
 | `ativar_ia` | reinicia só a API com o classificador de risco, sem apagar o banco |
 | `criar CAMPO VALOR` / `criar_como USUARIO CAMPO VALOR` | pede uma retificação; mostra código, nível (piso → final), vagas, regras e IA; guarda o id em `$OP` |
 | `alterar OP CAMPO VALOR` | carla troca o valor pedido |
@@ -65,7 +70,9 @@ Todas as operações são sobre o ato de nascimento `111111015520261000012000000
 | `novo_aprovador ID PAPEL`, `endossar ID ENDOSSANTE`, `cadastrar_aprovador ID E1 E2 E3` | cadastro governado |
 | `insider_conteudo OP VALOR`, `insider_trunca N` | adulterações feitas direto no banco, como superusuário |
 | `checkpoint`, `exportar`, `verificar [ARQ]`, `prova SEQ` | checkpoint sob demanda, exportação pública, verificador independente e prova de inclusão |
-| `demo_automatica` | roda `scripts/demo.py` num banco separado |
+| `visualizar [SEQ [OP]]` | página estática da cadeia (`exportado/cadeia.html`) a partir da última exportação, com a prova do evento SEQ e o destaque da operação OP |
+| `demo_automatica [--sem-modelo]` | roda `scripts/demo.py` no host, num banco separado |
+| `visualizar_demo [SEQ [OP]]` | a mesma página, a partir da exportação da demo automática (`exportado/cadeia_demo.html`) |
 
 ---
 
@@ -73,9 +80,11 @@ Todas as operações são sobre o ato de nascimento `111111015520261000012000000
 
 ```bash
 demo_automatica
+OP_IA=$(jq -r '.eventos[] | select(.seq==48) | .id_operacao' exportado/ledger_demo.json)
+visualizar_demo 48 $OP_IA
 ```
 
-Nove cenários em sequência, num banco próprio (`ref04_demo`); a saída é a de [evidencias/demo_ep4.txt](../evidencias/demo_ep4.txt). A serventia da demo tem só uma oficial (Ana) e um substituto (Bruno), além da escrevente (Carla), que pede mas não aprova:
+Nove cenários em sequência, num banco próprio (`ref04_demo`); a saída é a de [evidencias/demo_ep4.txt](../evidencias/demo_ep4.txt). A demo usa o modelo de `preparar_modelo` e encerra com a instrução de preparo se ele faltar; `demo_automatica --sem-modelo` pula só a cena da IA. Ela grava a exportação do ledger em `exportado/ledger_demo.json`, e `visualizar_demo` gera a página da cadeia com a prova do evento 48, a execução da operação da cena da IA (é assim que foi gerada [evidencias/cadeia.html](../evidencias/cadeia.html)). A serventia da demo tem só uma oficial (Ana) e um substituto (Bruno), além da escrevente (Carla), que pede mas não aprova:
 
 1. **Caminho feliz (OP-01):** "Retificação simples, nível 1: uma assinatura basta."
 2. **Alteração entre aprovações (OP-02):** "Ana aprovou, a carla troca o nome, a aprovação antiga do Bruno é barrada. Só executa com as duas aprovações da versão nova." **Entrega pedida pelo catálogo.**
@@ -195,6 +204,7 @@ curl -s $API/ledger/verificacao | jq -c .
 psql_app "DELETE FROM eventos"; psql_admin "DELETE FROM eventos"
 checkpoint
 exportar
+visualizar 5
 verificar
 prova 5
 jq -c 'if .tipo=="operacao_executada" then .payload.executado_por="ana" else . end' \
@@ -207,7 +217,7 @@ insider_trunca 2
 curl -s $API/ledger/verificacao | jq -c .
 ```
 
-**O que aparece, na ordem:** íntegro; `permission denied` e o bloqueio do trigger; checkpoint com tamanho e raiz; exportação; `ÍNTEGRO`; prova com poucos hashes e `VÁLIDA`; edição apontada; **truncamento detectado com os checkpoints**; o mesmo arquivo truncado **passa como íntegro sem os checkpoints**; superusuário apaga eventos no banco e a própria API aponta o truncamento.
+**O que aparece, na ordem:** íntegro; `permission denied` e o bloqueio do trigger; checkpoint com tamanho e raiz; exportação; a página da cadeia no navegador, com os eventos, os checkpoints, a raiz de Merkle e a prova do evento 5, tudo verificado só com o arquivo exportado; `ÍNTEGRO`; prova com poucos hashes e `VÁLIDA`; edição apontada; **truncamento detectado com os checkpoints**; o mesmo arquivo truncado **passa como íntegro sem os checkpoints**; superusuário apaga eventos no banco e a própria API aponta o truncamento.
 
 **O que falar:** "Privilégio e trigger não seguram um superusuário; a garantia é criptográfica. O checkpoint é a raiz de Merkle assinada e guardada fora do banco: com ele, apagar o final do ledger deixa de passar despercebido. A prova de inclusão confirma um evento com poucas centenas de bytes, sem baixar o ledger. **Limite honesto:** eventos posteriores ao último checkpoint ficam descobertos; por isso o checkpoint sob demanda antes de auditar, e checkpoints periódicos como próximo passo."
 
@@ -251,6 +261,7 @@ aprovar $OP_X bruno
 | RF03 envelope vinculado | cenas 2, 4, extra |
 | RF04 reverificação na execução | cenas 3, 6 |
 | RF05 e RF06 ledger, checkpoints, verificador | cena 8 |
+| RF07 visualização da cadeia | cena 8 (`visualizar`) e demo automática (`visualizar_demo`) |
 | RS01 alteração invalida aprovações | cena 3 |
 | RS02 sem replay | cena 5 |
 | RS03 adulteração e truncamento | cena 8 |
@@ -267,6 +278,9 @@ aprovar $OP_X bruno
 | `aprovador_desconhecido` | sem bootstrap: rode `reiniciar` |
 | `integro: false` logo no começo | sobrou adulteração de um ensaio: `reiniciar` |
 | níveis maiores que o esperado nas cenas 1 a 8 | a IA está ligada: `reiniciar` sobe sem IA |
-| cena 9 sem campo `ia` | modelo ausente: treine (seção 1) e rode `ativar_ia` |
+| cena 9 sem campo `ia`, ou `ativar_ia` diz "Modelo de risco ausente" | rode `preparar_modelo` e depois `ativar_ia` |
+| `demo_automatica` encerra com "Modelo de risco ausente ou inválido" | rode `preparar_modelo`, ou `demo_automatica --sem-modelo` para pular só a cena da IA |
+| `preparar_modelo` diz que `chaves/` pertence a outro usuário | a pasta foi criada pelo container: `sudo chown -R $USER chaves` |
+| `verificar` acusa truncamento logo depois de `reiniciar` | checkpoints de um ensaio antigo; a versão atual de `reiniciar` os apaga. Recarregue os atalhos (`source scripts/ao_vivo.sh`) e rode `reiniciar` |
 | testes falham com "connection refused" ou erros em massa | `reiniciar` apaga o banco de testes: `docker compose exec db createdb -U postgres ref04_test` |
 | qualquer falha ao vivo | plano B: `demo_automatica` |

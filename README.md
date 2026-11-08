@@ -13,7 +13,8 @@ aprovação ao conteúdo exato e mantém um ledger de evidências verificável d
 - Ledger com hash chain, árvore de Merkle (RFC 6962), checkpoints assinados fora do banco e provas de inclusão; verificador independente que detecta truncamento.
 - Consultas autenticadas por serventia e papel; pseudônimo do ato com HMAC.
 - Classificador de risco calibrado integrado como nível final = max(piso, sugestão).
-- 177 testes automatizados contra PostgreSQL real.
+- Página estática de auditoria da cadeia (`scripts/visualizar.py`), gerada só com a exportação pública.
+- 294 testes automatizados contra PostgreSQL real e catálogo de avaliação que liga cada ameaça a um teste.
 
 ## Componentes
 
@@ -48,11 +49,17 @@ O serviço emite checkpoints periódicos a cada 300 segundos por padrão. Defina
 
 ```bash
 docker compose exec db createdb -U postgres ref04_test
-.venv/bin/python -m pytest -q                       # 178 testes
-.venv/bin/python scripts/preparar_modelo.py --n 10000 --seed 42   # modelo assinado, chaves e evidências
-.venv/bin/python scripts/demo.py                    # demo automática (banco ref04_demo)
-.venv/bin/python scripts/metricas.py                # evidencias/metricas_ep3.*
+.venv/bin/python -m pytest -q                       # 294 testes
+.venv/bin/python scripts/avaliacao.py               # catálogo de avaliação: evidencias/avaliacao_ep4.*
+.venv/bin/python scripts/preparar_modelo.py --n 10000 --seed 42   # modelo assinado, chaves e evidências da IA
+.venv/bin/python scripts/ria02.py --seed 42 --n 10000             # manipulação dos sinais: evidencias/ria02.*
+.venv/bin/python scripts/demo.py                    # demo automática (banco ref04_demo); --sem-modelo pula a IA
+.venv/bin/python scripts/metricas.py                # sobrecarga e custo da verificação: evidencias/metricas_ep3.*
 ```
+
+A ordem da demonstração é preparar o modelo, subir, demonstrar, visualizar e verificar. Os atalhos
+de `scripts/ao_vivo.sh` (`preparar_modelo`, `reiniciar`, `demo_automatica`, `visualizar`,
+`verificar`) seguem essa ordem; ver [docs/guia-da-demo.md](docs/guia-da-demo.md).
 
 O modelo preparado por `scripts/preparar_modelo.py` é o mesmo usado pela demo e pelo relatório. A
 chave privada fica em `chaves_modelo/` e a pública em `chaves/modelo.pub`. Treinar direto com
@@ -66,6 +73,8 @@ jq -c '.eventos[]' exportacao.json > ledger.jsonl
 jq -c '.checkpoints[]' exportacao.json > checkpoints.jsonl
 ref04-verificador ledger.jsonl --chave-servico "$(jq -r .chave_publica_servico exportacao.json)" \
   --checkpoints checkpoints.jsonl
+python scripts/visualizar.py --exportacao exportacao.json --checkpoints checkpoints.jsonl \
+  --saida cadeia.html --seq 5                        # página estática com a cadeia e a prova do evento 5
 ```
 
 ## Dados
