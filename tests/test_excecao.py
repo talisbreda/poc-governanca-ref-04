@@ -313,3 +313,18 @@ def test_deve_apontar_execucao_quando_o_unico_aprovador_e_o_solicitante(amb):
     rel = verificar_cadeia(_reassinar(amb, eventos), amb.servico.chave_publica_servico)
 
     assert any("execução sem aprovador diferente do solicitante" in p for p in rel.problemas)
+
+
+# ---------- risco aceito ----------
+def test_aceita_a_excecao_quando_o_outro_do_papel_foi_desativado_antes_do_pedido(amb):
+    with amb.admin() as c:   # desativação direto no banco: não há rota governada nem evento no ledger
+        c.execute("UPDATE aprovadores SET ativo = false WHERE id = 'edu'")
+
+    op = _pedir(amb, "bruno", "substituto", NOME)
+    amb.decidir(op["id_operacao"], "bruno")
+    amb.decidir(op["id_operacao"], "ana")
+    r = amb.executar(op["id_operacao"])
+
+    criada = amb.http.get(f"/operacoes/{op['id_operacao']}/auditoria").json()["eventos"][0]["payload"]
+    assert criada["excecao"] == {"vaga": 1, "papel": "substituto", "motivo": "vaga_sem_outro_ocupante"}
+    assert r.json()["estado"] == "executada"

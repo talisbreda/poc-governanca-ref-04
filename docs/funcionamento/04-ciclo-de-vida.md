@@ -50,9 +50,10 @@ Passos:
 5. **Classificação** pelo catálogo (documento 3).
 6. **IA**: com modelo, calcula os sinais e pede a sugestão (documento 7); `nivel_final = max(piso, sugestão)`.
 7. **Vagas** do nível final, `quorum_exigido`, `papeis_permitidos`, `serventia_titular`.
-8. **Transação**: insere o conteúdo em `solicitacoes` e anexa `operacao_criada` com:
-   `hash_solicitacao`, `hash_alvo`, `ref_alvo` (HMAC da matrícula), `tipo_operacao`, `campos`, `solicitante_id`, `solicitante_papel`, `prazo` (agora + 7 dias), `versao_politica`, `codigo_operacao`, `nivel_piso`, `nivel_final`, `vagas`, `quorum_exigido`, `papeis_permitidos`, `regras_acionadas`, `serventia_titular` e `ia`.
-9. Responde 201 com a visão operacional.
+8. **Exceção de quórum**: consulta os aprovadores ativos do papel do solicitante na serventia do ato e decide se ele pode ocupar a vaga do próprio papel (documento 3, seção 3.8). Quando sim, acrescenta uma linha à justificativa do quórum.
+9. **Transação**: insere o conteúdo em `solicitacoes` e anexa `operacao_criada` com:
+   `hash_solicitacao`, `hash_alvo`, `ref_alvo` (HMAC da matrícula), `tipo_operacao`, `campos`, `solicitante_id`, `solicitante_papel`, `prazo` (agora + 7 dias), `versao_politica`, `codigo_operacao`, `nivel_piso`, `nivel_final`, `vagas`, `quorum_exigido`, `papeis_permitidos`, `regras_acionadas`, `serventia_titular`, `ia` e `excecao` (objeto ou `null`).
+10. Responde 201 com a visão operacional.
 
 Um bloqueio na criação é registrado com `id_operacao` nulo, porque a operação ainda não existe.
 
@@ -93,15 +94,18 @@ Tudo dentro de uma transação, com `pg_advisory_xact_lock(4004)`, o mesmo lock 
 | 9 | janela: não expirado | `envelope_expirado` |
 | 10 | janela: emissão no máximo 2 min no futuro | `emitido_no_futuro` |
 | 11 | janela: validade de no máximo 24 h | `validade_excessiva` |
-| 12 | aprovador não é o solicitante | `solicitante_nao_pode_aprovar` |
+| 12 | aprovador não é o solicitante, salvo quando a operação tem a exceção de quórum (documento 3, seção 3.8) | `solicitante_nao_pode_aprovar` |
 | 13 | aprovador ainda não aprovou o conteúdo atual | `aprovador_repetido` |
 | 14 | cabe numa vaga livre | `papel_inadequado`, `serventia_nao_titular`, `papel_ja_representado` |
-| 15 | estado é `criada` ou `em_aprovacao` | `estado_invalido:<estado>` |
-| 16 | o ato no registro ainda tem o hash da criação | `alvo_alterado` |
+| 15 | se é o solicitante, a vaga é a reservada pela exceção | `vaga_fora_da_excecao` |
+| 16 | estado é `criada` ou `em_aprovacao` | `estado_invalido:<estado>` |
+| 17 | o ato no registro ainda tem o hash da criação | `alvo_alterado` |
 
 Passando tudo, anexa `aprovacao_registrada` ou `recusa_registrada` com o envelope completo, a assinatura e o índice da vaga.
 
-**Recusa é veto.** Uma única recusa válida, de um aprovador que caberia numa vaga livre, leva a operação a `recusada`, que é terminal. A recusa passa pelas mesmas checagens da aprovação.
+**Recusa é veto.** Uma única recusa válida, de um aprovador que caberia numa vaga livre, leva a operação a `recusada`, que é terminal. A recusa passa pelas mesmas checagens da aprovação. Com a exceção de quórum, o solicitante também pode recusar o próprio pedido: é a forma de desistir dele.
+
+**A aprovação do solicitante, quando a exceção se aplica, é uma aprovação como as outras.** Ela usa o mesmo envelope e as mesmas checagens, é invalidada por uma alteração de conteúdo e é reconferida na execução.
 
 Depois de uma recusa, o serviço emite um checkpoint (término de operação).
 
@@ -116,7 +120,10 @@ Uma única transação, com o advisory lock e `SELECT ... FOR UPDATE` no conteú
 | 3 | estado é `aprovada` | `estado_invalido:<estado>` |
 | 4 | hash do conteúdo **armazenado agora** é o hash atual do ledger | `conteudo_adulterado` |
 | 5 | aprovações vigentes ≥ quórum | `quorum_insuficiente_na_execucao` |
-| 6 | o ato no registro ainda tem o hash da criação | `alvo_alterado` |
+| 6 | ao menos uma aprovação vigente é de alguém diferente do solicitante | `aprovacao_externa_ausente` |
+| 7 | o ato no registro ainda tem o hash da criação | `alvo_alterado` |
+
+A checagem 6 nunca deveria disparar com o catálogo atual: a exceção de quórum só existe nos níveis 2 e 3, que têm duas ou mais vagas, e cada pessoa ocupa no máximo uma. Ela existe para que a regra central ("ninguém executa sozinho") continue valendo mesmo se o catálogo mudar.
 
 Uma aprovação é **vigente** (`_aprovacoes_vigentes`) se, no momento da execução:
 - o aprovador ainda existe e está ativo;

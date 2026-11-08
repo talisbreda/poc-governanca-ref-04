@@ -5,7 +5,7 @@ A política (`src/ref04/politica.py`) responde a duas perguntas sobre cada solic
 1. **Quão crítica ela é?** Um código do catálogo (OP-01 a OP-05) e um nível do piso (1, 2 ou 3).
 2. **Quem precisa aprovar?** Uma lista de **vagas**, cada uma com os papéis aceitos e se o aprovador precisa ser da serventia dona do ato.
 
-A versão da política (`VERSAO = "piso-v2"`) vai para o ledger e para cada envelope assinado.
+A versão da política (`VERSAO = "piso-v3"`) vai para o ledger e para cada envelope assinado.
 
 ## 3.1 O catálogo
 
@@ -71,6 +71,8 @@ Uma vaga é `{papeis: [...], titular: bool}`. `titular: true` quer dizer que o a
 | 2 | `[{papeis: [oficial], titular: true}, {papeis: [substituto], titular: true}]` | 2 | dois papéis distintos dentro da serventia |
 | 3 | as duas do nível 2 + `{papeis: [corregedor], titular: false}` | 3 | um aprovador fora da hierarquia da serventia |
 
+Quem pede não ocupa vaga, com uma exceção: quando ninguém mais na serventia pode ocupar a vaga do papel do solicitante (seção 3.8).
+
 `quorum_exigido = len(vagas)` e `papeis_permitidos` é a união dos papéis das vagas. Os dois são gravados em `operacao_criada`, junto com as próprias vagas: a composição exigida fica fixada no ledger no momento da criação.
 
 **Por que vagas, e não contagem.** Com contagem simples, como numa versão anterior do protótipo, "duas aprovações quaisquer" podia ser satisfeito por dois substitutos, ou por um oficial e um aprovador de outra serventia. As vagas exigem a **composição**, não só a quantidade.
@@ -108,7 +110,7 @@ O índice da vaga ocupada é gravado no evento `aprovacao_registrada` (`vaga`) e
 Em `operacao.py`:
 - `vagas_ocupadas()` é o conjunto de índices das aprovações que valem para o conteúdo atual;
 - `quorum_atingido()` é verdadeiro quando **todas** as vagas estão ocupadas;
-- `vagas_pendentes()` lista os papéis que faltam, como `["oficial", "substituto", "corregedor"]`, ou `["oficial ou substituto"]` no nível 1.
+- `vagas_pendentes()` lista os papéis que faltam, como `["oficial", "substituto", "corregedor"]`, ou `["oficial ou substituto"]` no nível 1. A vaga reservada pela exceção aparece como `oficial (o solicitante, por exceção)` (seção 3.8).
 
 Na execução, se a operação está `em_aprovacao` e a única vaga pendente é a do corregedor, o motivo do bloqueio é o explícito `corregedor_exigido`. Se faltar mais de uma vaga, o motivo é o genérico `estado_invalido:em_aprovacao`.
 
@@ -119,3 +121,38 @@ Código, nível e vagas são calculados **uma vez**, na criação, e gravados em
 Tudo o que a política e a IA decidiram deriva do tipo e dos campos: o código OP-xx, o nível do piso, a justificativa do quórum (que cita os campos) e os atributos `n_campos`, `tem_identidade` e `tem_filiacao` do vetor da IA. Com os campos fixos, nada disso pode ficar desatualizado.
 
 Histórico: até 07/11/2026, a alteração aceitava trocar os campos sem reclassificar. Uma OP-01 alterada para mudar `registrado.nome` era executada com uma única aprovação, furando o piso do catálogo. O caso é coberto por testes adversariais e pelo catálogo de avaliação.
+
+## 3.8 Exceção: vaga sem outro ocupante
+
+**O problema.** Nos níveis 2 e 3, as vagas exigem o oficial e um substituto da serventia dona do ato, e quem pede não pode aprovar. A maioria das serventias tem só duas pessoas que aprovam: o oficial e um substituto. Quando uma delas pede uma operação de nível 2 ou 3, a vaga do próprio papel fica sem ninguém que possa ocupá-la, e a operação nunca chegaria ao quórum. O mesmo acontece com o oficial em qualquer serventia, porque cada serventia tem um único oficial.
+
+**A regra.** Nesse caso, o próprio solicitante ocupa a vaga do seu papel, com uma aprovação assinada como a de qualquer aprovador. As outras vagas continuam exigindo outras pessoas. A exceção se aplica quando todas as condições abaixo valem na criação da operação:
+
+1. o nível final é 2 ou 3;
+2. o papel do solicitante é oficial ou substituto;
+3. o solicitante está cadastrado como aprovador ativo, com esse papel, na serventia dona do ato;
+4. não há nenhum outro aprovador ativo com esse papel nessa serventia.
+
+A decisão é da função pura `excecao_do_solicitante(vagas, papel, solicitante_habilitado, outros_do_papel)`. O serviço só fornece os fatos, consultando a tabela `aprovadores`. A função procura uma vaga titular que aceite **apenas** o papel do solicitante. No nível 1, a única vaga aceita dois papéis, então a exceção nunca se aplica: a autoaprovação no nível 1 executaria a operação com uma pessoa só.
+
+**Exemplos** (serventia S com a oficial Ana e o substituto Bruno; Rui é corregedor):
+
+| Quem pede | Operação | Exceção | Quem precisa aprovar |
+|---|---|---|---|
+| Ana | retificação do nome (nível 2) | vaga de oficial | Ana e Bruno |
+| Bruno | retificação de filiação (nível 3) | vaga de substituto | Bruno, Ana e Rui |
+| Ana | retificação de naturalidade (nível 1) | não | Bruno |
+| escrevente de S | qualquer uma | não (nenhuma vaga aceita escrevente) | as vagas normais |
+| Bruno, numa serventia com outro substituto ativo | nível 2 | não | Ana e o outro substituto |
+
+**Fixada na criação.** O resultado vai para `operacao_criada` como `excecao`: `{"vaga": 0, "papel": "oficial", "motivo": "vaga_sem_outro_ocupante"}` ou `null`. A justificativa do quórum ganha uma linha:
+
+```
+exceção: a vaga de oficial não tem outro ocupante ativo na serventia; o solicitante a ocupa com aprovação assinada
+```
+
+Como as vagas, a exceção não é recalculada. Se outro oficial for cadastrado depois, as operações já criadas continuam com a exceção, e só as novas deixam de recebê-la.
+
+**O que continua garantido.** Toda operação precisa da aprovação de ao menos uma pessoa diferente do solicitante, e o solicitante ocupa no máximo uma vaga. O que diminui é a independência: numa serventia de duas pessoas, o nível 2 passa a ter uma única aprovação além da de quem pede. Os riscos estão no documento 10.
+
+A versão da política passou para `piso-v3` com essa regra, porque mudou quem pode ocupar uma vaga.

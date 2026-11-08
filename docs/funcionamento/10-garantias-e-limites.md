@@ -7,7 +7,8 @@ Este documento junta os anteriores numa visão de segurança: o que o sistema ga
 | Garantia | Mecanismo | Onde |
 |---|---|---|
 | toda solicitação é classificada, e a classificação, a versão da política e as regras aplicadas ficam gravadas | catálogo, `classificar`, `operacao_criada` | documento 3 |
-| os aprovadores são válidos, distintos entre si e do solicitante, e independentes na medida do nível | vagas, serventia titular, corregedor no nível 3 | documento 3 |
+| os aprovadores são válidos, distintos entre si e independentes na medida do nível; o solicitante só ocupa a vaga do próprio papel quando ninguém mais na serventia pode ocupá-la | vagas, serventia titular, corregedor no nível 3, exceção de quórum fixada na criação | documento 3 |
+| nenhuma operação é executada pela decisão de uma pessoa só | nível 1 sem exceção; nos níveis 2 e 3 o solicitante ocupa no máximo uma vaga; checagem `aprovacao_externa_ausente` na execução | documentos 3 e 4 |
 | cada aprovação está presa ao conteúdo, ao estado do ato, à política, ao gateway de destino e a um prazo | envelope assinado em Ed25519 | documento 5 |
 | a operação só é executada com todas as aprovações ainda válidas, reconferidas na mesma transação da escrita | `executar`, `_aprovacoes_vigentes`, `FOR UPDATE` | documento 4 |
 | todo evento é registrado, e a raiz da trilha é assinada e guardada fora do banco | `Ledger.anexar`, checkpoints de término, sob demanda e periódicos | documento 6 |
@@ -24,11 +25,14 @@ Este documento junta os anteriores numa visão de segurança: o que o sistema ga
 
 | Adversário | Tentativa | Onde é barrado | Evidência |
 |---|---|---|---|
-| Solicitante | aprovar o próprio pedido | decisão (`solicitante_nao_pode_aprovar`) | `tentativa_bloqueada` |
+| Solicitante | aprovar o próprio pedido sem a exceção de quórum | decisão (`solicitante_nao_pode_aprovar`) | `tentativa_bloqueada` |
+| Solicitante com a exceção | ocupar também outra vaga | decisão (`aprovador_repetido`, `vaga_fora_da_excecao`) | `tentativa_bloqueada` |
 | Solicitante | trocar o conteúdo depois de aprovado | alteração zera aprovações; envelope velho recusado (`conteudo_divergente`) | `conteudo_alterado` e bloqueio |
 | Solicitante | criar uma operação de nível baixo e trocar os campos por outros de nível maior | alteração com campos diferentes (`alteracao_muda_campos`) | bloqueio |
 | Solicitante de outra serventia | pedir operação em ato alheio | criação (`solicitante_fora_da_serventia`) | bloqueio |
-| Insider sozinho (oficial) | fechar um nível 2 ou 3 | vagas (`papel_ja_representado`, `aprovador_repetido`, `corregedor_exigido`) | bloqueios |
+| Insider sozinho (oficial) | fechar um nível 2 ou 3 | vagas (`papel_ja_representado`, `aprovador_repetido`, `corregedor_exigido`); com a exceção, ocupa só a vaga de oficial e ainda depende do substituto | bloqueios |
+| Insider com acesso ao banco | desativar o outro aprovador do seu papel para ganhar a exceção | não é barrado; a exceção fica gravada na criação e visível no ledger | campo `excecao` de `operacao_criada` |
+| Serviço comprometido | aceitar decisão do solicitante fora da exceção, ou executar só com ele | verificador independente | relatório do verificador |
 | Insider sozinho (oficial) | cadastrar um aprovador fictício | cadastro governado (`endossos_insuficientes`) | bloqueio |
 | Aprovador | reenviar ou reaproveitar uma aprovação | nonce, id da operação, audiência, janela | bloqueio |
 | Aprovador de outra serventia | ocupar vaga titular | `serventia_nao_titular` | bloqueio |
@@ -48,6 +52,8 @@ Este documento junta os anteriores numa visão de segurança: o que o sistema ga
 **Riscos aceitos** (com teste que prova o comportamento atual):
 - **Conluio com quórum completo.** Se todos os aprovadores exigidos agirem juntos, a operação é executada. O sistema garante que o processo foi cumprido, não que a decisão foi correta. O corregedor no nível 3 aumenta o custo do conluio, mas não o elimina.
 - **A mesma pessoa com dois cadastros.** O sistema distingue chaves, não pessoas.
+- **Independência menor nas serventias pequenas.** Com a exceção de quórum, numa serventia que só tem oficial e substituto, o nível 2 é fechado por quem pede e por mais uma pessoa, e o nível 3 por quem pede, mais uma pessoa da serventia e o corregedor. A regra "ninguém executa sozinho" continua valendo; o que se perde é uma aprovação independente de quem pede.
+- **Elevação da IA nas serventias pequenas.** Quando a IA eleva do nível 1 para o 2 uma operação pedida pelo oficial numa serventia de duas pessoas, a exceção se aplica: entra a assinatura do próprio oficial, mas nenhuma pessoa a mais. A elevação para o nível 3 continua acrescentando o corregedor.
 
 **Limites da implementação:**
 - **Janela de truncamento:** eventos depois do último checkpoint não estão protegidos contra truncamento. O checkpoint de término e o periódico reduzem a janela, mas não a zeram.
@@ -56,6 +62,7 @@ Este documento junta os anteriores numa visão de segurança: o que o sistema ga
 - **Carimbo de tempo do próprio serviço:** `registrado_em` vem do relógio do serviço; uma TSA RFC 3161 ficou como extensão.
 - **Provas de consistência entre checkpoints** (RFC 6962) não foram implementadas: o verificador recalcula a árvore inteira.
 - **Verificador e endossos:** as assinaturas dos endossos de cadastro não são conferidas pelo verificador independente.
+- **Composição das serventias:** a exceção de quórum depende de quem está ativo na tabela de aprovadores, e a desativação de um aprovador não tem rota governada nem evento no ledger (é feita direto no banco). Por isso o verificador independente confere que o serviço respeitou a exceção registrada, mas não consegue refazer a elegibilidade. Uma serventia sem substituto, ou sem oficial, continua sem conseguir fechar o nível 2.
 - **Expiração preguiçosa:** uma operação vencida só vira `expirada` na próxima tentativa de decidir ou executar.
 - **Privacidade no ledger público:** caminhos indexados carregam o `id_pessoa` do REF; a finalidade é texto livre e vai no envelope (documento 6, seção 6.4).
 - **Identidade:** JWT local, HS256, sem expiração; em produção, um provedor de identidade.

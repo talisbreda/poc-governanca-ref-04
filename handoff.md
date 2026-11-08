@@ -484,43 +484,39 @@ Análise crítica do artigo DLBAC, "Toward Deep Learning Based Access Control" (
 
 ---
 
-## 15. Estado da EP4 em 07/11 e próximos passos
+## 15. Estado em 08/11 e próximos passos
 
 ### Concluído e commitado
-- Specs da EP4 aprovadas e plano de 48 tarefas em `specs/wip/ep4/`.
-- S0 a S8: remoção da compatibilidade com a política antiga, assinatura dos metadados do modelo, checkpoint periódico, catálogo de falhas, runner de avaliação, RIA02, RIA03 e visualização do RF07.
-- Commits `3db5773` a `c687ec6`, todos com prefixo `[ep4]`.
-- Suíte completa com 250 testes.
-- Evidências já geradas: `evidencias/avaliacao_ep4.{json,md}` e `evidencias/snapshot_ref.txt`.
+- EP4, seções S0 a S8 (commits `3db5773` a `c687ec6`): remoção da compatibilidade com a política antiga, assinatura dos metadados do modelo, checkpoint periódico, catálogo de falhas, runner de avaliação, RIA02, RIA03 e visualização da cadeia.
+- Em 08/11, pendências da EP4 commitadas em grupos (`ffd27fe` a `ba2e7c8`):
+  - correção da alteração que mudava a classificação (`alteracao_muda_campos`);
+  - demo nova com relógio fixo e cena de IA;
+  - `snapshot_ref.py` com evidência da tentativa;
+  - correções do `preparar_modelo.py`;
+  - documentação completa em `docs/funcionamento/`.
+- Modelo oficial `f625f69cf2ea319c` preparado (10.000 solicitações, seed 42) e evidências de IA e RIA02 geradas.
+- **Exceção de quórum para vaga sem outro ocupante** (feature `specs/wip/serventias-pequenas/`, commits `21b6bca` em diante, prefixo `[serventias-pequenas]`):
+  - critério "por vaga impossível", adotado em 08/11 sem esperar o tutor;
+  - quando o solicitante (oficial ou substituto, nível final 2 ou 3) é o único aprovador ativo do seu papel na serventia, ele ocupa a vaga desse papel com uma aprovação comum assinada;
+  - a decisão é gravada em `operacao_criada.excecao` e não é recalculada;
+  - nível 1 nunca tem exceção;
+  - a execução exige uma aprovação de outra pessoa (`aprovacao_externa_ausente`);
+  - o verificador confere que o serviço respeitou a exceção;
+  - a política passou para `piso-v3`;
+  - a cena 7 da demo mudou (a aprovação da Ana no próprio pedido de nível 2 é aceita, mas ela não fecha sozinha);
+  - riscos documentados em `docs/funcionamento/10-garantias-e-limites.md` e no catálogo (R-03: desativação por SQL abre a exceção).
+- Suíte: 294 testes. Catálogo de avaliação: 46 itens (43 passaram, 3 riscos aceitos).
 
-### Implementado em 07/11, ainda não commitado
-- TASK-41: `scripts/snapshot_ref.py` reescrito, `tests/test_snapshot_ref.py` com 8 testes e `evidencias/snapshot_ref.txt`.
-- `.env` local corrigido para `REF_API_URL=https://staging-infraref.lab.rec.br/app`.
-- Snapshot real gerado em `dados/snapshot_ref.json`, com 0 atos e observação registrada.
+### Não commitado (de propósito)
+- Evidências em `evidencias/`: elas são regeradas na última tarefa da exceção (TASK-13 de `specs/wip/serventias-pequenas/03-plan.md`) e entram no commit final da EP4.
 
-### Pendente sem depender do modelo
-- TASK-39: atualizar `scripts/demo.py` com `--modelo`, `--chave-modelo`, `--preparar`, `--sem-modelo`, cena de IA e cena adversarial.
-- TASK-40: atualizar `scripts/ao_vivo.sh`, `docs/guia-da-demo.md`, `docs/comandos-da-demo.md` e `README.md`.
-- TASK-45: preparar a estrutura do relatório e as seções da EP4.
-- TASK-47: revisão final de escopo e segurança.
-
-### Bloqueado pelo modelo de 10.000
-- TASK-28: evidências oficiais de RIA02.
-- TASK-42: `python scripts/preparar_modelo.py --n 10000 --seed 42`.
-- TASK-43: executar a demo e capturar `evidencias/demo_ep4.txt`.
-- TASK-44: rodar a suíte com JUnit e o `scripts/avaliacao.py`.
-- TASK-45 e TASK-46: fechar resultados e gerar o PDF.
-- TASK-30, TASK-34, TASK-38 e TASK-48: fechar os commits e a árvore de trabalho depois das evidências.
-- A TASK-38 também depende da página de exemplo gerada pela demo.
-
-### Ordem sugerida
-1. TASK-39 e TASK-40.
-2. Aluno roda o modelo de 10.000 com seed 42.
-3. Gerar RIA02, RIA03, demo, avaliação e página de exemplo.
-4. Atualizar o relatório, gerar o PDF e fazer a revisão final.
-5. Commit `[ep4] add ep4 evidence and report` e limpeza da árvore.
+### Próximos passos
+1. TASK-13 da exceção: regerar `testes_ep4.txt`, `avaliacao_ep4.*`, `demo_ep4.txt` (com o modelo) e `cadeia.html` (a prova aponta para o evento de execução da operação da cena de IA, cujo número muda); atualizar as contagens em `docs/funcionamento/09-implantacao-e-avaliacao.md`.
+2. EP4, TASK-40: `ao_vivo.sh`, guia, colinha e README com o preparo do modelo e a visualização. A lista da demo automática no guia já foi atualizada.
+3. EP4, TASK-45 a TASK-48: relatório (incluindo a exceção de quórum como decisão provisória e seus riscos), PDF, revisão final e commit das evidências e do relatório.
 
 ### Pendências externas
 - Template do Moodle: tentar obter até 12/11.
 - Snapshot com atos reais: o tenant atual não tem dados; se houver outro token, repetir a captura.
-- **Serventias com só 2 pessoas (aguardando o tutor, perguntado em 07/11):** o tutor disse que a maioria das serventias tem só oficial e substituto. No desenho atual, nesses casos o nível 2 e o nível 3 nunca atingem quórum: quem pede é um dos dois, não pode aprovar, e a vaga do seu papel fica impossível de ocupar (o mesmo vale para o oficial pedindo em qualquer serventia). Proposta (opção A): o pedido assinado pelo solicitante ocupa a vaga do próprio papel, exigindo sempre ao menos uma aprovação de outra pessoa. O aluno perguntou ao tutor se a exceção pode valer só para serventias de 2 pessoas. Critérios discutidos: por tamanho (2 aprovadores ativos) ou por vaga impossível (só quando nenhuma outra pessoa ativa ocupa a vaga). Condições: decisão tomada na criação e gravada em `operacao_criada`; nível 1 nunca autoaprovável; solicitante passa a assinar o pedido na CLI; desativação de aprovador vira operação governada (hoje só existe por SQL), senão reduzir o número de pessoas abriria a exceção. Alternativas descartadas: corregedor como reserva (gargalo nacional) e oficial de outra serventia (contra o isolamento do REF). Nada implementado; exige atualizar a spec antes.
+- **Confirmação do tutor sobre a exceção de quórum** (perguntado em 07/11). Implementado o critério "por vaga impossível". Se ele preferir "por tamanho" (só serventias com 2 aprovadores ativos), mudam só `politica.excecao_do_solicitante` e a consulta `_composicao_do_papel` do serviço; se recusar a exceção, reverter os commits `[serventias-pequenas]`. Alternativas descartadas: corregedor como reserva (gargalo nacional) e oficial de outra serventia (contra o isolamento do REF). A desativação governada de aprovadores continua fora do escopo.
+- **Validação do corregedor no nível 3** com o tutor (seção 12.1).

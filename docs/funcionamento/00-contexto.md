@@ -90,7 +90,7 @@ A REF-04 não trata todas as alterações do mesmo jeito. Cada operação é cla
 | 2 | mudança na identidade civil (nome, sexo, data de nascimento, CPF) | o oficial **e** um substituto da serventia dona do ato |
 | 3 | mudança de filiação, cancelamento do ato e cadastro de um novo aprovador | o oficial, um substituto **e** um corregedor |
 
-Em todos os níveis, quem pede nunca aprova o próprio pedido. Uma alteração que mexe em dados de níveis diferentes recebe o maior deles. Além dessas regras fixas, um classificador de risco pode **elevar** o nível quando o contexto do pedido é suspeito (horário atípico, muitos pedidos seguidos, histórico de conflitos da pessoa), mas nunca reduzi-lo. A classificação detalhada está no documento 3.
+Em regra, quem pede não aprova o próprio pedido. A exceção existe porque a maioria das serventias tem só um oficial e um substituto: quando um deles pede uma operação de nível 2 ou 3 e ninguém mais na serventia tem o seu papel, ele ocupa a vaga do próprio papel com uma aprovação assinada, e as demais vagas continuam exigindo outras pessoas. No nível 1 não há exceção, e em nenhum nível uma pessoa sozinha executa uma operação. Uma alteração que mexe em dados de níveis diferentes recebe o maior deles. Além dessas regras fixas, um classificador de risco pode **elevar** o nível quando o contexto do pedido é suspeito (horário atípico, muitos pedidos seguidos, histórico de conflitos da pessoa), mas nunca reduzi-lo. A classificação detalhada está no documento 3.
 
 ### Onde cada processo do REF se encaixa
 

@@ -91,7 +91,7 @@
 
 ### Documentação
 
-- [ ] TASK-10: Atualizar `docs/funcionamento/` nos documentos 03, 04, 06 e 10
+- [x] TASK-10: Atualizar `docs/funcionamento/` nos documentos 03, 04, 06 e 10
   - Spec ref: AC-13
   - Done quando:
     - **03:** nova seção sobre a exceção, com a regra de elegibilidade, um exemplo e a versão `piso-v3`;
@@ -100,11 +100,12 @@
     - **10:** a garantia ajustada ("nenhuma operação executada por uma pessoa só"), a ameaça "manipular a composição da serventia", o risco do quórum efetivo menor e o efeito sobre a elevação da IA em serventias de 2 pessoas;
     - nenhum texto usa travessão nem identificador sem explicação.
 
-- [ ] TASK-11: Acrescentar ao catálogo de avaliação (`docs/metodologia-avaliacao.md`) os itens da exceção, cada um apontando para um teste existente
+- [x] TASK-11: Acrescentar ao catálogo de avaliação (`docs/metodologia-avaliacao.md`) os itens da exceção, cada um apontando para um teste existente
   - Spec ref: AC-13
+  - Nota: entraram A-16 a A-22 e o risco aceito R-03 (desativação direto no banco abre a exceção), com o teste `test_aceita_a_excecao_quando_o_outro_do_papel_foi_desativado_antes_do_pedido`; o catálogo ficou com 46 itens (43 passaram, 3 riscos aceitos). Também foram atualizados `docs/funcionamento/00-contexto.md` e `docs/operacoes-criticas.md`, que diziam que quem pede nunca aprova
   - Done quando: o catálogo tem os itens novos (pelo menos o uso da exceção sem qualificação, a autoaprovação no nível 1, a execução só com o solicitante e a decisão fora da vaga registrada no verificador), e `scripts/avaliacao.py` lê o catálogo sem erro.
 
-- [ ] TASK-12: Atualizar `specs/CONTEXT.md` (versão da política e a exceção em Features Implementadas) e `handoff.md` (estado da feature e a pendência do tutor)
+- [x] TASK-12: Atualizar `specs/CONTEXT.md` (versão da política e a exceção em Features Implementadas) e `handoff.md` (estado da feature e a pendência do tutor)
   - Spec ref: AC-13
   - Done quando: os dois arquivos citam `piso-v3` e a exceção, e nenhum outro documento cita `piso-v2` como versão atual.
 

@@ -47,6 +47,7 @@ A **serventia titular** é a dona do ato (`id_serventia`). Só ela solicita e s�
   - qualquer outro → OP-01, nível 1.
 - Uma retificação com campos de níveis diferentes recebe o **maior** nível, e todas as regras acionadas entram na justificativa.
 - **Cadastro de aprovador** → OP-05, nível 3: vagas de oficial e substituto da serventia do novo aprovador, mais corregedor. Corregedores e novas serventias entram só pelo bootstrap da implantação.
+- **Exceção de quórum:** quem pede não ocupa vaga, salvo quando a vaga do seu papel não tem outro ocupante possível na serventia (nível 2 ou 3, solicitante oficial ou substituto, ninguém mais ativo com esse papel). Nesse caso ele ocupa essa vaga com aprovação assinada e as demais continuam exigindo outras pessoas. A decisão é gravada na criação da operação (detalhes em `docs/funcionamento/03-politica-e-vagas.md`, seção 3.8).
 - O classificador de risco pode **elevar** o nível (quórum final = máximo entre piso e sugestão), nunca reduzir. A composição de vagas segue o nível final.
 
 ## Ressalvas

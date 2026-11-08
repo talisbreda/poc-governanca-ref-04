@@ -31,7 +31,7 @@ Como o lock dura até o commit, quem lê o ledger sempre vê um **prefixo sem la
 | Tipo | Payload |
 |---|---|
 | `aprovador_registrado` | `aprovador_id`, `papel`, `serventia`, `chave_publica`, `origem` (`bootstrap` ou `endossos`); com endossos: os endossos completos e `submetido_por` |
-| `operacao_criada` | `hash_solicitacao`, `hash_alvo`, `ref_alvo`, `tipo_operacao`, `campos`, `solicitante_id`, `solicitante_papel`, `prazo`, `versao_politica`, `codigo_operacao`, `nivel_piso`, `nivel_final`, `vagas`, `quorum_exigido`, `papeis_permitidos`, `regras_acionadas`, `serventia_titular`, `ia` |
+| `operacao_criada` | `hash_solicitacao`, `hash_alvo`, `ref_alvo`, `tipo_operacao`, `campos`, `solicitante_id`, `solicitante_papel`, `prazo`, `versao_politica`, `codigo_operacao`, `nivel_piso`, `nivel_final`, `vagas`, `quorum_exigido`, `papeis_permitidos`, `regras_acionadas`, `serventia_titular`, `ia`, `excecao` |
 | `conteudo_alterado` | `hash_anterior`, `hash_novo`, `campos`, `aprovacoes_invalidadas` |
 | `aprovacao_registrada`, `recusa_registrada` | `envelope`, `assinatura`, `vaga` |
 | `operacao_executada` | `hash_solicitacao`, `hash_alvo_antes`, `hash_alvo_depois`, `aprovadores`, `executado_por` |
@@ -164,7 +164,11 @@ ref04-verificador ledger.jsonl --chave-servico <base64> --checkpoints checkpoint
 2. encadeamento (`encadeamento quebrado em seq X`);
 3. hash recalculado (`conteúdo de seq X não confere com o hash registrado`);
 4. assinatura do serviço (`assinatura do serviço inválida em seq X`);
-5. em `aprovacao_registrada` e `recusa_registrada`, a assinatura do aprovador sobre o envelope, com a chave pública registrada **no próprio ledger** por `aprovador_registrado` (`assinatura do aprovador inválida em seq X`).
+5. em `aprovacao_registrada` e `recusa_registrada`, a assinatura do aprovador sobre o envelope, com a chave pública registrada **no próprio ledger** por `aprovador_registrado` (`assinatura do aprovador inválida em seq X`);
+6. em decisões assinadas pelo solicitante da operação (lido de `operacao_criada`), que a criação registrou a exceção de quórum (`decisão do solicitante sem exceção registrada em seq X`) e que a decisão ocupou a vaga reservada (`decisão do solicitante fora da vaga da exceção em seq X`);
+7. em `operacao_executada`, que algum aprovador é diferente do solicitante (`execução sem aprovador diferente do solicitante em seq X`).
+
+As checagens 6 e 7 conferem que o serviço respeitou a exceção que ele mesmo registrou. O verificador não refaz a elegibilidade (se havia ou não outro aprovador do papel), porque a desativação de aprovadores não deixa evento no ledger.
 
 `verificar_checkpoints` confere, para cada checkpoint:
 1. assinatura do serviço;
@@ -193,6 +197,6 @@ A página mostra:
 - a prova de inclusão de um evento;
 - a auditoria de uma operação.
 
-Antes de mostrar qualquer payload, a página aplica uma **lista de permissão**: só código, tipo, níveis, política, quórum, campos e um resumo da IA em `operacao_criada`; só a vaga nas decisões; só o número de aprovadores na execução; só o motivo nos bloqueios. Nome, matrícula, CPF, conteúdo e identificadores de aprovador não aparecem, mesmo que viessem na exportação.
+Antes de mostrar qualquer payload, a página aplica uma **lista de permissão**: só código, tipo, níveis, política, quórum, campos, a exceção de quórum e um resumo da IA em `operacao_criada`; só a vaga nas decisões; só o número de aprovadores na execução; só o motivo nos bloqueios. Nome, matrícula, CPF, conteúdo e identificadores de aprovador não aparecem, mesmo que viessem na exportação.
 
 Uma página de exemplo, gerada a partir da demonstração automática, está em `evidencias/cadeia.html`.

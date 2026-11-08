@@ -26,7 +26,8 @@ PoC individual REF-04 (INE5448, UFSC, 2026-2): gateway de governança para opera
 - `specs/`: specs do framework BRY
 
 ## Features Implementadas
-- Política `piso-v2`: vagas de aprovação por tipo de operação e campos afetados (atributos verificados); o nível final é o máximo entre o piso e a sugestão do modelo de risco
+- Política `piso-v3`: vagas de aprovação por tipo de operação e campos afetados (atributos verificados); o nível final é o máximo entre o piso e a sugestão do modelo de risco
+- Exceção de quórum: quando o solicitante é o único aprovador ativo do seu papel na serventia (níveis 2 e 3), ele ocupa a vaga desse papel com aprovação assinada; decidida e gravada na criação, conferida na execução e pelo verificador
 - Criação e alteração de operação; alteração invalida aprovações anteriores
 - Envelope assinado no cliente (11 campos) e validação em 14 checagens na decisão
 - Execução atômica no registro local com reverificação de conteúdo, aprovações e alvo
