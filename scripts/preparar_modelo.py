@@ -7,6 +7,7 @@ da demo ou do relatório.
     python scripts/preparar_modelo.py --n 10000 --seed 42
 """
 import argparse
+import json
 import sys
 from pathlib import Path
 
@@ -40,7 +41,11 @@ def _chaves(privada: Path, publica: Path):
             raise SystemExit(f"a chave pública em {publica} não corresponde à chave privada em {privada}; "
                              "remova a pública para derivá-la de novo")
     else:
-        cripto.salvar_publica(chave_privada, publica)
+        try:
+            cripto.salvar_publica(chave_privada, publica)
+        except PermissionError:
+            raise SystemExit(f"sem permissão para gravar {publica}. Se a pasta foi criada pelo container, "
+                             f"ela pertence ao root; corrija com: sudo chown -R $(id -u):$(id -g) {publica.parent}")
         print(f"chave pública criada em {publica}")
     return chave_privada, esperada
 
@@ -58,11 +63,37 @@ def _gerar_dados(caminho: Path, seed: int, n: int) -> None:
     print(f"{len(solicitacoes)} solicitações geradas em {caminho}")
 
 
+def _descrever_dados(caminho: Path) -> tuple[int, str | None]:
+    """Quantidade de solicitações no arquivo e prefixo de seed do primeiro id (ex.: "s42-")."""
+    linhas = [linha for linha in caminho.read_text(encoding="utf-8").splitlines() if linha.strip()]
+    prefixo = json.loads(linhas[0])["id"].split("-", 1)[0] + "-" if linhas else None
+    return len(linhas), prefixo
+
+
+def garantir_dados(dados: Path, seed: int, n: int, explicito: bool) -> None:
+    """Gera o dataset se ele não existir. Um arquivo com outra quantidade ou outra seed nunca é usado em
+    silêncio: no caminho padrão ele é regerado (o gerador é determinístico pela seed); num caminho
+    informado com --dados, o preparo para com a explicação."""
+    if not dados.exists():
+        _gerar_dados(dados, seed, n)
+        return
+    quantidade, prefixo = _descrever_dados(dados)
+    if quantidade == n and prefixo == f"s{seed}-":
+        return
+    divergencia = (f"{dados} tem {quantidade} solicitações com ids '{prefixo}...', "
+                   f"mas o preparo pede {n} com a seed {seed}")
+    if explicito:
+        raise SystemExit(f"{divergencia}. Informe outro --dados ou ajuste --n e --seed.")
+    print(f"{divergencia}: gerando de novo")
+    _gerar_dados(dados, seed, n)
+
+
 def executar(*, n: int = 10000, seed: int = 42, dados: Path | None = None, modelos: Path = MODELOS,
              evidencias: Path = EVIDENCIAS, chave_privada: Path = CHAVE_PRIVADA,
              chave_publica: Path = CHAVE_PUBLICA, forcar: bool = False) -> dict:
     chave, publica_b64 = _chaves(Path(chave_privada), Path(chave_publica))
-    dados = Path(dados) if dados else dados_padrao(seed)
+    explicito = dados is not None
+    dados = Path(dados) if explicito else dados_padrao(seed)
 
     if not forcar:
         existente = _modelo_valido(Path(modelos), publica_b64)
@@ -70,8 +101,7 @@ def executar(*, n: int = 10000, seed: int = 42, dados: Path | None = None, model
             print(f"modelo {existente.versao} já está assinado e válido em {modelos}; use --forcar para retreinar")
             return {"versao_modelo": existente.versao, "reaproveitado": True}
 
-    if not dados.exists():
-        _gerar_dados(dados, seed, n)
+    garantir_dados(dados, seed, n, explicito)
 
     resultado = treinar.executar(dados, modelos, evidencias, chave_assinatura=chave)
     if _modelo_valido(Path(modelos), publica_b64) is None:
