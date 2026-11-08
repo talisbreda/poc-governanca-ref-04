@@ -312,6 +312,12 @@ class Servico:
             raise Bloqueio(f"estado_invalido:{op.state}")
         if e.tipo_operacao != op.tipo_operacao:
             raise Bloqueio("tipo_de_operacao_imutavel")
+        # A alteração corrige valores. Os campos ficam fixos porque deles derivam a classificação, as vagas,
+        # a justificativa do quórum e os atributos da IA gravados na criação.
+        if sorted(a.campo for a in e.alteracoes) != sorted(op.campos):
+            raise Bloqueio("alteracao_muda_campos",
+                           f"campos da operação: {', '.join(sorted(op.campos))}; para alterar outros campos, "
+                           "crie uma nova operação")
         conteudo = self._montar_conteudo(id_op, e, solicitante["id"])
         alvo = self._alvo_valido(conteudo)
         if hash_canonico(alvo) != op.hash_alvo:

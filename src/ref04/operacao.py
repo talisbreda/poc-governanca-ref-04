@@ -9,7 +9,7 @@ ESTADOS = ["criada", "em_aprovacao", "aprovada", "executada", "recusada", "expir
 # Campos obrigatórios de operacao_criada na política atual. Evento sem um deles é recusado.
 CAMPOS_OPERACAO_CRIADA = (
     "hash_solicitacao", "hash_alvo", "versao_politica", "quorum_exigido",
-    "papeis_permitidos", "regras_acionadas", "solicitante_id", "prazo", "tipo_operacao",
+    "papeis_permitidos", "regras_acionadas", "solicitante_id", "prazo", "tipo_operacao", "campos",
     "codigo_operacao", "nivel_piso", "nivel_final", "vagas", "serventia_titular", "ia",
 )
 NAO_TERMINAIS = ["criada", "em_aprovacao", "aprovada"]

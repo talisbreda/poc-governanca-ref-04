@@ -32,6 +32,46 @@ def test_alteracao_do_conteudo_entre_aprovacoes_invalida_a_anterior(amb):
     assert "conteudo_divergente" in _bloqueios(amb, id_op)
 
 
+def _alterar(amb, id_op, alteracoes):
+    return amb.http.put(f"/operacoes/{id_op}", headers=amb.token("carla", "escrevente"), json={
+        "tipo_operacao": "retificacao", "matricula": NASC_1, "alteracoes": alteracoes,
+        "finalidade": "corrigir erro material de digitação", "justificativa": "DNV"})
+
+
+def test_deve_bloquear_alteracao_que_troca_o_campo_por_um_de_nivel_maior(amb):
+    """Uma OP-01 alterada para mudar o nome (OP-02) seria executada com uma só aprovação."""
+    op = amb.criar()   # OP-01: registrado.naturalidade, nível 1
+    id_op = op["id_operacao"]
+    amb.decidir(id_op, "ana")
+
+    r = _alterar(amb, id_op, [{"campo": "registrado.nome", "valor_novo": "Outro Nome"}])
+
+    assert r.status_code == 409 and r.json()["bloqueado"] == "alteracao_muda_campos"
+    visao = amb.http.get(f"/operacoes/{id_op}").json()
+    assert visao["conteudo"]["alteracoes"] == op["conteudo"]["alteracoes"]
+    assert visao["aprovacoes"] == ["ana"]   # a tentativa foi desfeita; nada mudou
+    assert "alteracao_muda_campos" in _bloqueios(amb, id_op)
+
+
+def test_deve_bloquear_alteracao_que_troca_o_campo_quando_o_nivel_seria_o_mesmo(amb):
+    op = amb.criar()   # registrado.naturalidade (OP-01)
+
+    r = _alterar(amb, op["id_operacao"], [{"campo": "dados_nascimento.hora_nascimento", "valor_novo": "09:00:00"}])
+
+    assert r.status_code == 409 and r.json()["bloqueado"] == "alteracao_muda_campos"
+
+
+def test_deve_aceitar_alteracao_quando_so_os_valores_mudam_mesmo_em_outra_ordem(amb):
+    op = amb.criar(alteracoes=[{"campo": "registrado.naturalidade", "valor_novo": "Florianopolis/SC"},
+                               {"campo": "dados_nascimento.hora_nascimento", "valor_novo": "08:45:00"}])
+
+    r = _alterar(amb, op["id_operacao"], [{"campo": "dados_nascimento.hora_nascimento", "valor_novo": "08:50:00"},
+                                          {"campo": "registrado.naturalidade", "valor_novo": "Palhoca/SC"}])
+
+    assert r.status_code == 200 and r.json()["estado"] == "criada"
+    assert (r.json()["codigo_operacao"], r.json()["nivel_final"]) == ("OP-01", 1)
+
+
 def test_adulteracao_direta_no_banco_bloqueia_a_execucao(amb):
     op = amb.criar()
     amb.decidir(op["id_operacao"], "ana")
