@@ -10,7 +10,7 @@ ESTADOS = ["criada", "em_aprovacao", "aprovada", "executada", "recusada", "expir
 CAMPOS_OPERACAO_CRIADA = (
     "hash_solicitacao", "hash_alvo", "versao_politica", "quorum_exigido",
     "papeis_permitidos", "regras_acionadas", "solicitante_id", "prazo", "tipo_operacao", "campos",
-    "codigo_operacao", "nivel_piso", "nivel_final", "vagas", "serventia_titular", "ia",
+    "codigo_operacao", "nivel_piso", "nivel_final", "vagas", "serventia_titular", "ia", "excecao",
 )
 NAO_TERMINAIS = ["criada", "em_aprovacao", "aprovada"]
 
@@ -37,11 +37,17 @@ class Operacao:
         return {p["vaga"] for p in self.aprovacoes.values() if "vaga" in p}
 
     def vagas_pendentes(self) -> list[str]:
-        """Papéis que ainda faltam, em ordem de vaga."""
+        """Papéis que ainda faltam, em ordem de vaga. A vaga da exceção diz que é do próprio solicitante."""
         if self.state not in NAO_TERMINAIS:
             return []
         ocupadas = self.vagas_ocupadas()
-        return [" ou ".join(v["papeis"]) for i, v in enumerate(self.vagas) if i not in ocupadas]
+        return [self._rotulo(i, v) for i, v in enumerate(self.vagas) if i not in ocupadas]
+
+    def _rotulo(self, i: int, vaga: dict) -> str:
+        rotulo = " ou ".join(vaga["papeis"])
+        if self.excecao and self.excecao["vaga"] == i:
+            rotulo += " (o solicitante, por exceção)"
+        return rotulo
 
     def quorum_atingido(self) -> bool:
         return self.vagas_ocupadas() == set(range(len(self.vagas)))

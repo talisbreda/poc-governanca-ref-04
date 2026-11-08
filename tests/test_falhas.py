@@ -316,7 +316,7 @@ def test_deve_recusar_evento_sem_os_campos_da_politica_atual(amb):
             "hash_solicitacao": "a" * 64, "hash_alvo": "b" * 64, "ref_alvo": "c" * 32,
             "tipo_operacao": "retificacao", "campos": ["registrado.nome"], "solicitante_id": "carla",
             "solicitante_papel": "escrevente", "prazo": iso(amb.relogio() + timedelta(days=7)),
-            "versao_politica": "piso-v2", "quorum_exigido": 2, "papeis_permitidos": ["oficial", "substituto"],
+            "versao_politica": "piso-v3", "quorum_exigido": 2, "papeis_permitidos": ["oficial", "substituto"],
             "regras_acionadas": ["OP-02: retificação de atributo de identidade exige 2 aprovações"]})
 
     with pytest.raises(LookupError):

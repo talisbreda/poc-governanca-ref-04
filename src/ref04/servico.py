@@ -214,6 +214,12 @@ class Servico:
     def _aprovador(self, id_aprovador):
         return self.conn.execute("SELECT * FROM aprovadores WHERE id = %s AND ativo", (id_aprovador,)).fetchone()
 
+    def _composicao_do_papel(self, papel: str, serventia: str) -> list[str]:
+        """Ids dos aprovadores ativos de um papel numa serventia: os fatos da regra de exceção."""
+        linhas = self.conn.execute("SELECT id FROM aprovadores WHERE ativo AND papel = %s AND serventia = %s",
+                                   (papel, serventia)).fetchall()
+        return [linha["id"] for linha in linhas]
+
     # ---------- operações ----------
     def _montar_conteudo(self, id_operacao, e: SolicitacaoEntrada, solicitante_id) -> dict:
         return {"versao": 1, "id_operacao": id_operacao, "tipo_operacao": e.tipo_operacao,
@@ -254,7 +260,13 @@ class Servico:
             pol["regras_acionadas"].append(f"IA {ia['versao_modelo']}: risco eleva para nível {nivel_final} "
                                            f"(principais fatores: {fatores})")
         vagas = politica.vagas_do_nivel(nivel_final)
-        pol.update(nivel_final=nivel_final, vagas=vagas, quorum_exigido=len(vagas), ia=ia,
+        # Decidida uma vez, aqui, e gravada: mudanças posteriores no cadastro não a alteram.
+        do_papel = self._composicao_do_papel(solicitante["papel"], alvo.get("id_serventia"))
+        excecao = politica.excecao_do_solicitante(vagas, solicitante["papel"], solicitante["id"] in do_papel,
+                                                  len([i for i in do_papel if i != solicitante["id"]]))
+        if excecao:
+            pol["regras_acionadas"].append(politica.regra_da_excecao(excecao))
+        pol.update(nivel_final=nivel_final, vagas=vagas, quorum_exigido=len(vagas), ia=ia, excecao=excecao,
                    papeis_permitidos=sorted({p for v in vagas for p in v["papeis"]}),
                    serventia_titular=alvo.get("id_serventia"))
         agora = self.relogio()
@@ -352,11 +364,14 @@ class Servico:
         if env.hash_alvo != op.hash_alvo:
             raise Bloqueio("alvo_divergente")
         self._validar_janela(env.emitido_em, env.expira_em, "envelope")
-        if env.aprovador_id == op.solicitante_id:
+        e_solicitante = env.aprovador_id == op.solicitante_id
+        if e_solicitante and not op.excecao:
             raise Bloqueio("solicitante_nao_pode_aprovar")
         if env.aprovador_id in op.aprovacoes:
             raise Bloqueio("aprovador_repetido")
         vaga = self._vaga(op, aprovador)
+        if e_solicitante and vaga != op.excecao["vaga"]:
+            raise Bloqueio("vaga_fora_da_excecao", "o solicitante só ocupa a vaga registrada na criação")
         if op.state not in ("criada", "em_aprovacao"):
             raise Bloqueio(f"estado_invalido:{op.state}")
         return vaga
@@ -429,6 +444,8 @@ class Servico:
                 if len(vigentes) < op.quorum_exigido:
                     raise Bloqueio("quorum_insuficiente_na_execucao",
                                    f"{len(vigentes)} de {op.quorum_exigido} aprovações vigentes")
+                if all(a["envelope"]["aprovador_id"] == op.solicitante_id for a in vigentes):
+                    raise Bloqueio("aprovacao_externa_ausente", "nenhuma aprovação vigente é de outra pessoa")
                 alvo = self.executor.estado_alvo(self.conn, conteudo["matricula"], bloquear=True)
                 if hash_canonico(alvo) != op.hash_alvo:
                     raise Bloqueio("alvo_alterado", "o ato mudou depois das aprovações")
@@ -466,7 +483,7 @@ class Servico:
                 "conteudo": conteudo, "hash_solicitacao": op.hash_atual, "alvo": alvo,
                 "hash_alvo": op.hash_alvo, "versao_politica": op.versao_politica, "audiencia": self.audiencia,
                 "codigo_operacao": op.codigo_operacao, "nivel_piso": op.nivel_piso, "nivel_final": op.nivel_final,
-                "vagas": op.vagas, "ia": op.ia,
+                "vagas": op.vagas, "ia": op.ia, "excecao": op.excecao,
                 "quorum_exigido": op.quorum_exigido, "aprovacoes": sorted(op.aprovacoes),
                 "faltam": max(0, op.quorum_exigido - len(op.aprovacoes)) if op.state in NAO_TERMINAIS else 0,
                 "vagas_pendentes": op.vagas_pendentes(),

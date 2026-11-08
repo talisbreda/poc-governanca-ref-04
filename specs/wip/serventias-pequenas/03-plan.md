@@ -19,29 +19,30 @@
 
 ### Serviço e máquina de estados
 
-- [ ] TASK-02: Tornar `excecao` obrigatório em `CAMPOS_OPERACAO_CRIADA` e rotular a vaga da exceção em `Operacao.vagas_pendentes()`
+- [x] TASK-02: Tornar `excecao` obrigatório em `CAMPOS_OPERACAO_CRIADA` e rotular a vaga da exceção em `Operacao.vagas_pendentes()`
   - Spec ref: AC-08, AC-12; D2, D7
+  - Nota: `excecao` também entrou na lista de permissão da página da cadeia (`scripts/visualizar.py`), porque é metadado de governança, sem dado pessoal, e o auditor precisa vê-lo
   - Done quando:
     - os eventos `operacao_criada` montados à mão em `tests/test_falhas.py` e `tests/test_visualizar.py` têm `excecao` e `piso-v3`;
     - a vaga da exceção aparece como `"<papel> (o solicitante, por exceção)"`;
     - o rótulo `corregedor` continua inalterado.
 
-- [ ] TASK-03: Na criação, consultar a composição do papel na serventia titular, chamar `excecao_do_solicitante` sobre as vagas do nível final, gravar `excecao` (e a regra, quando houver) em `operacao_criada` e devolver `excecao` na visão operacional
+- [x] TASK-03: Na criação, consultar a composição do papel na serventia titular, chamar `excecao_do_solicitante` sobre as vagas do nível final, gravar `excecao` (e a regra, quando houver) em `operacao_criada` e devolver `excecao` na visão operacional
   - Spec ref: AC-01 a AC-05, AC-08, AC-09; D1, D2
   - Done quando: a criação feita pela oficial `ana` (única oficial da fixture) registra a exceção na vaga 0; a feita pela escrevente `carla` registra `null`; a feita pelo substituto `bruno` (com `edu` ativo) registra `null`.
 
-- [ ] TASK-04: Em `_validar_envelope`, aceitar a decisão do solicitante só quando há exceção e só na vaga registrada (`solicitante_nao_pode_aprovar` condicional; novo `vaga_fora_da_excecao`)
+- [x] TASK-04: Em `_validar_envelope`, aceitar a decisão do solicitante só quando há exceção e só na vaga registrada (`solicitante_nao_pode_aprovar` condicional; novo `vaga_fora_da_excecao`)
   - Spec ref: AC-01, AC-02, AC-03, AC-06; D3
   - Done quando:
     - o teste existente `test_solicitante_nao_aprova_o_proprio_pedido` continua passando;
     - o solicitante com exceção aprova uma vez;
     - a segunda tentativa dele é bloqueada com `aprovador_repetido`.
 
-- [ ] TASK-05: Em `executar`, bloquear com `aprovacao_externa_ausente` quando nenhuma aprovação vigente é de alguém diferente do solicitante
+- [x] TASK-05: Em `executar`, bloquear com `aprovacao_externa_ausente` quando nenhuma aprovação vigente é de alguém diferente do solicitante
   - Spec ref: AC-07; D4
   - Done quando: há teste que força o caso, montando no ledger uma operação de vaga única com aprovação do solicitante e reassinando o evento, e confere o bloqueio e o registro de `tentativa_bloqueada`.
 
-- [ ] TASK-06: Testes de integração dos fluxos 1 a 7 da spec funcional em `tests/test_excecao.py`
+- [x] TASK-06: Testes de integração dos fluxos 1 a 7 da spec funcional em `tests/test_excecao.py`
   - Spec ref: AC-01 a AC-03, AC-06, AC-09, AC-10, AC-12
   - Done quando:
     - existe um helper que desativa `edu` com uma conexão administrativa, para montar a serventia de 2 pessoas;

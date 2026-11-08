@@ -24,7 +24,7 @@ from ref04 import merkle  # noqa: E402
 from ref04.verificador import verificar_cadeia, verificar_prova  # noqa: E402
 
 CAMPOS_CRIACAO = ("codigo_operacao", "tipo_operacao", "nivel_piso", "nivel_final", "versao_politica",
-                  "quorum_exigido", "campos")
+                  "quorum_exigido", "campos", "excecao")
 CAMPOS_IA = ("aplicada", "sugestao", "versao_modelo", "sinais")
 
 

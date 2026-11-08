@@ -29,7 +29,8 @@ APROVADOR = "aprovador-identificavel"
 def _criacao() -> dict:
     return {
         "codigo_operacao": "OP-01", "tipo_operacao": "retificacao", "nivel_piso": 1, "nivel_final": 3,
-        "versao_politica": "piso-v2", "quorum_exigido": 3, "campos": ["registrado.naturalidade"],
+        "versao_politica": "piso-v3", "quorum_exigido": 3, "campos": ["registrado.naturalidade"],
+        "excecao": {"vaga": 0, "papel": "oficial", "motivo": "vaga_sem_outro_ocupante"},
         "ia": {"aplicada": True, "sugestao": 3, "versao_modelo": "modelo-abc",
                "sinais": {"volume_24h": 9, "conflitos": 2}, "explicacao": [CONTEUDO]},
         "solicitante_id": SOLICITANTE, "ref_alvo": REF_ALVO, "hash_solicitacao": "f" * 64,
@@ -158,7 +159,7 @@ def test_deve_aplicar_lista_de_permissao_do_payload():
         {"tipo": "tentativa_bloqueada", "payload": {"motivo": "quorum", "detalhe": CONTEUDO}})
 
     assert set(criacao) == {"codigo_operacao", "tipo_operacao", "nivel_piso", "nivel_final",
-                            "versao_politica", "quorum_exigido", "campos", "ia"}
+                            "versao_politica", "quorum_exigido", "campos", "excecao", "ia"}
     assert set(criacao["ia"]) == {"aplicada", "sugestao", "versao_modelo", "sinais"}
     assert aprovacao == {"vaga": 1}
     assert execucao == {"aprovadores": 2}
