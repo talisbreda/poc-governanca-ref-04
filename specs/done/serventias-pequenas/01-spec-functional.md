@@ -1,7 +1,7 @@
 # Spec Funcional: Exceção de quórum para vaga sem outro ocupante
 **Versão:** 1.0
-**Status:** in progress
-**Discovery:** specs/wip/serventias-pequenas/discovery.md
+**Status:** done
+**Discovery:** specs/done/serventias-pequenas/discovery.md
 
 > O tutor ainda não respondeu. Esta spec adota o critério **por vaga impossível**, decidido em 08/11/2026, e pode mudar quando ele responder.
 
@@ -140,3 +140,19 @@ Não há rota nova. Mudam os dados devolvidos e os registrados:
 **Resolvidas em 08/11/2026:**
 - **Envelope do pedido:** reaproveita o envelope de decisão existente. O solicitante assina uma aprovação comum, aceita só na vaga da exceção. Não há envelope novo.
 - **Recusa do próprio solicitante:** permitida quando a exceção se aplica, como forma de desistência. Sem a exceção, ele continua sem poder decidir.
+
+## Como foi implementado
+Implementado em 08/11/2026, seguindo as decisões D1 a D8 da spec técnica, sem desvio de comportamento.
+
+- **Elegibilidade:** a função pura `politica.excecao_do_solicitante` decide sobre as vagas do nível final, e o serviço só consulta a composição do papel na tabela `aprovadores`. A política passou para `piso-v3`.
+- **Registro:** o campo `excecao` (objeto ou `null`) é obrigatório em `operacao_criada`. Quando a exceção se aplica, `regras_acionadas` ganha uma linha que a explica. A decisão nunca é recalculada.
+- **Decisão e execução:** o solicitante usa o envelope de decisão comum e só é aceito na vaga registrada (`vaga_fora_da_excecao`). A execução exige ao menos uma aprovação de outra pessoa (`aprovacao_externa_ausente`).
+- **Verificador:** três checagens novas, testadas com ledgers adulterados e reassinados pela chave do serviço.
+- **Apresentação:** a vaga da exceção aparece como "oficial (o solicitante, por exceção)" ou "substituto (o solicitante, por exceção)". O `revisar` da CLI mostra uma linha com a exceção. A cena 7 da demo mostra a oficial ocupando a vaga dela e sendo barrada ao tentar fechar a operação sozinha.
+
+Acréscimos fora do plano original:
+- `excecao` entrou na lista de campos exibidos pela página da cadeia (`scripts/visualizar.py`).
+- Foram corrigidos documentos que diziam que quem pede nunca aprova: `00-contexto.md`, `operacoes-criticas.md`, `fluxo-do-codigo.md`, os documentos 02 e 05 e o README.
+- O catálogo de avaliação ganhou o risco aceito R-03: quem desativa um colega direto no banco antes de pedir ganha a exceção. Mesmo assim, a operação ainda exige outra pessoa.
+
+A regra continua provisória, até o tutor confirmar o critério "por vaga impossível".

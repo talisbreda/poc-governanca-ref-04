@@ -1,6 +1,6 @@
 # Plano: Exceção de quórum para vaga sem outro ocupante
-**Spec funcional:** specs/wip/serventias-pequenas/01-spec-functional.md
-**Spec técnica:** specs/wip/serventias-pequenas/02-spec-tech.md
+**Spec funcional:** specs/done/serventias-pequenas/01-spec-functional.md
+**Spec técnica:** specs/done/serventias-pequenas/02-spec-tech.md
 **Status:** ready
 
 > Critério "por vaga impossível", adotado provisoriamente enquanto o tutor não responde. Cada seção abaixo corresponde a um commit.
