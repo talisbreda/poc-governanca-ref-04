@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 240" font-family="Arial, sans-serif">
+<text x="230" y="24" font-size="15" font-weight="bold">Taxa de elevação acima do piso</text>
+<text x="220" y="62" font-size="12" text-anchor="end">linha de base</text>
+<rect x="230" y="45" width="92.1" height="24" fill="#2f4a7e" stroke="#2f4a7e"/>
+<text x="328.1" y="62" font-size="12">21.9%</text>
+<text x="220" y="100" font-size="12" text-anchor="end">horario_comercial</text>
+<rect x="230" y="83" width="69.6" height="24" fill="#b4c3de" stroke="#2f4a7e"/>
+<text x="305.6" y="100" font-size="12">16.6%</text>
+<text x="220" y="138" font-size="12" text-anchor="end">volume_dividido</text>
+<rect x="230" y="121" width="72.5" height="24" fill="#b4c3de" stroke="#2f4a7e"/>
+<text x="308.5" y="138" font-size="12">17.3%</text>
+<text x="220" y="176" font-size="12" text-anchor="end">outro_escrevente</text>
+<rect x="230" y="159" width="91.2" height="24" fill="#b4c3de" stroke="#2f4a7e"/>
+<text x="327.2" y="176" font-size="12">21.7%</text>
+<text x="220" y="214" font-size="12" text-anchor="end">combinado</text>
+<rect x="230" y="197" width="51.3" height="24" fill="#b4c3de" stroke="#2f4a7e"/>
+<text x="287.3" y="214" font-size="12">12.2%</text>
+<line x1="322.1" y1="40" x2="322.1" y2="227" stroke="#a33" stroke-dasharray="4 3"/>
+<text x="327.1" y="243" font-size="11" fill="#a33">linha de base</text>
+</svg>

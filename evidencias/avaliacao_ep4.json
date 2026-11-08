@@ -1,9 +1,9 @@
 {
-  "gerado_em": "2026-11-06T20:04:03+00:00",
-  "commit": "d630a3b",
+  "gerado_em": "2026-11-08T22:07:51+00:00",
+  "commit": "d8d7430",
   "suite": {
-    "total": 220,
-    "passou": 220,
+    "total": 313,
+    "passou": 313,
     "falhou": 0,
     "pulado": 0
   },
@@ -76,7 +76,7 @@
       "teste": "tests/test_falhas.py::test_deve_detectar_truncamento_com_checkpoint_anterior",
       "resultado_esperado": "passou",
       "resultado": "passou",
-      "risco_residual": "Sem checkpoint externo confiável, o truncamento após o último checkpoint não é detectado"
+      "risco_residual": "O truncamento posterior ao último checkpoint não é detectado; a janela é de até 300 segundos com o checkpoint periódico"
     },
     {
       "id": "F-08",
@@ -219,6 +219,16 @@
       "risco_residual": "Sem a chave pública, o serviço sobe com o piso e não usa IA"
     },
     {
+      "id": "F-22",
+      "categoria": "Falha",
+      "ameaca": "Testemunha de checkpoints indisponível na emissão",
+      "controle": "A operação conclui, o checkpoint fica no servidor e a falha vai para o log",
+      "teste": "tests/test_testemunha.py::test_deve_concluir_a_operacao_quando_a_testemunha_esta_indisponivel",
+      "resultado_esperado": "passou",
+      "resultado": "passou",
+      "risco_residual": "Os checkpoints que faltam na testemunha aparecem como aviso no verificador até ela voltar"
+    },
+    {
       "id": "A-01",
       "categoria": "Ataque",
       "ameaca": "Aprovador assina a versão antiga depois de o solicitante alterar o conteúdo",
@@ -251,7 +261,7 @@
     {
       "id": "A-04",
       "categoria": "Ataque",
-      "ameaca": "Solicitante tenta aprovar o próprio pedido",
+      "ameaca": "Solicitante tenta aprovar o próprio pedido sem a exceção de quórum",
       "controle": "Decisão bloqueada com `solicitante_nao_pode_aprovar`",
       "teste": "tests/test_adversarial.py::test_solicitante_nao_aprova_o_proprio_pedido",
       "resultado_esperado": "passou",
@@ -359,6 +369,96 @@
       "risco_residual": "Quem obtiver a chave privada do serviço pode reescrever a cadeia de forma consistente"
     },
     {
+      "id": "A-15",
+      "categoria": "Ataque",
+      "ameaca": "Solicitante cria uma operação de nível baixo e altera os campos para uma de nível maior",
+      "controle": "Alteração bloqueada com `alteracao_muda_campos`; a operação mantém conteúdo e aprovações",
+      "teste": "tests/test_adversarial.py::test_deve_bloquear_alteracao_que_troca_o_campo_por_um_de_nivel_maior",
+      "resultado_esperado": "passou",
+      "resultado": "passou",
+      "risco_residual": "A alteração só corrige valores; mudar a natureza do pedido exige uma nova operação, com nova classificação"
+    },
+    {
+      "id": "A-16",
+      "categoria": "Ataque",
+      "ameaca": "Solicitante tenta usar a exceção de quórum quando há outro aprovador ativo do seu papel",
+      "controle": "Exceção não registrada; decisão bloqueada com `solicitante_nao_pode_aprovar`",
+      "teste": "tests/test_excecao.py::test_nao_deve_aplicar_a_excecao_quando_ha_outro_substituto_ativo",
+      "resultado_esperado": "passou",
+      "resultado": "passou",
+      "risco_residual": "A elegibilidade depende do cadastro ativo; ver R-03"
+    },
+    {
+      "id": "A-17",
+      "categoria": "Ataque",
+      "ameaca": "Oficial tenta aprovar o próprio pedido de nível 1",
+      "controle": "Exceção nunca registrada no nível 1; decisão bloqueada com `solicitante_nao_pode_aprovar`",
+      "teste": "tests/test_excecao.py::test_nao_deve_aplicar_a_excecao_quando_o_nivel_e_1",
+      "resultado_esperado": "passou",
+      "resultado": "passou",
+      "risco_residual": "Uma serventia com uma única pessoa que aprova não consegue fechar nem o nível 1"
+    },
+    {
+      "id": "A-18",
+      "categoria": "Ataque",
+      "ameaca": "Solicitante com a exceção tenta ocupar também a vaga do outro papel",
+      "controle": "Segunda decisão bloqueada com `aprovador_repetido`",
+      "teste": "tests/test_excecao.py::test_deve_bloquear_a_segunda_aprovacao_do_solicitante_quando_ele_ja_ocupou_a_vaga",
+      "resultado_esperado": "passou",
+      "resultado": "passou",
+      "risco_residual": "A operação continua dependendo de outra pessoa"
+    },
+    {
+      "id": "A-19",
+      "categoria": "Ataque",
+      "ameaca": "Decisão do solicitante cairia numa vaga diferente da reservada",
+      "controle": "Decisão bloqueada com `vaga_fora_da_excecao`",
+      "teste": "tests/test_excecao.py::test_deve_bloquear_o_solicitante_quando_a_vaga_nao_e_a_da_excecao",
+      "resultado_esperado": "passou",
+      "resultado": "passou",
+      "risco_residual": "Com o catálogo atual o caso não ocorre; o teste monta a operação direto no ledger"
+    },
+    {
+      "id": "A-20",
+      "categoria": "Ataque",
+      "ameaca": "Execução só com a aprovação do solicitante",
+      "controle": "Execução bloqueada com `aprovacao_externa_ausente`",
+      "teste": "tests/test_excecao.py::test_deve_bloquear_a_execucao_quando_so_o_solicitante_aprovou",
+      "resultado_esperado": "passou",
+      "resultado": "passou",
+      "risco_residual": "Com o catálogo atual o caso não ocorre; o teste monta a operação direto no ledger"
+    },
+    {
+      "id": "A-21",
+      "categoria": "Ataque",
+      "ameaca": "Ledger mostra decisão do solicitante sem exceção registrada, ou fora da vaga reservada",
+      "controle": "Verificador aponta a decisão",
+      "teste": "tests/test_excecao.py::test_deve_apontar_decisao_do_solicitante_quando_ocupa_outra_vaga",
+      "resultado_esperado": "passou",
+      "resultado": "passou",
+      "risco_residual": "O verificador não refaz a elegibilidade, porque a desativação de aprovadores não gera evento"
+    },
+    {
+      "id": "A-22",
+      "categoria": "Ataque",
+      "ameaca": "Ledger mostra execução cujo único aprovador é o solicitante",
+      "controle": "Verificador aponta a execução",
+      "teste": "tests/test_excecao.py::test_deve_apontar_execucao_quando_o_unico_aprovador_e_o_solicitante",
+      "resultado_esperado": "passou",
+      "resultado": "passou",
+      "risco_residual": "A detecção é posterior e depende de alguém executar a verificação"
+    },
+    {
+      "id": "A-23",
+      "categoria": "Ataque",
+      "ameaca": "Superusuário trunca o ledger e apaga o arquivo de checkpoints do servidor",
+      "controle": "Verificador aponta o truncamento com a cópia da testemunha, obtida fora do serviço",
+      "teste": "tests/test_testemunha.py::test_deve_detectar_o_truncamento_pela_testemunha_quando_o_arquivo_do_servidor_foi_apagado",
+      "resultado_esperado": "passou",
+      "resultado": "passou",
+      "risco_residual": "Na PoC, a testemunha fica na mesma máquina; quem tem a chave do serviço ainda pode forjar checkpoints nas duas cópias"
+    },
+    {
       "id": "R-01",
       "categoria": "Robustez",
       "ameaca": "Conluio com o quórum completo: todos os aprovadores exigidos agem juntos",
@@ -377,11 +477,21 @@
       "resultado_esperado": "risco_aceito",
       "resultado": "passou",
       "risco_residual": "A identidade é validada apenas no cadastro; deduplicação exigiria prova de vida ou base externa"
+    },
+    {
+      "id": "R-03",
+      "categoria": "Robustez",
+      "ameaca": "Insider desativa, direto no banco, o outro aprovador do seu papel para ganhar a exceção de quórum",
+      "controle": "A exceção é aplicada e fica registrada em `operacao_criada`; a operação ainda exige outra pessoa",
+      "teste": "tests/test_excecao.py::test_aceita_a_excecao_quando_o_outro_do_papel_foi_desativado_antes_do_pedido",
+      "resultado_esperado": "risco_aceito",
+      "resultado": "passou",
+      "risco_residual": "A desativação de aprovadores não tem rota governada nem evento no ledger"
     }
   ],
   "resumo": {
-    "passou": 35,
-    "risco_aceito": 2,
+    "passou": 45,
+    "risco_aceito": 3,
     "falhou": 0,
     "pulado": 0,
     "nao_executado": 0,

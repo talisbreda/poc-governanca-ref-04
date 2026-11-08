@@ -36,13 +36,13 @@
 
 Cadência: entrega liberada na aula de terça, a aula seguinte é de dúvidas, e o vencimento é no domingo seguinte. Só a EP1 e o workshop tiveram data confirmada; as demais foram derivadas (**confirmar no Moodle**).
 
-| Etapa | Período | Situação em 07/11 |
+| Etapa | Período | Situação em 08/11 |
 |---|---|---|
 | EP1: Definição e Planejamento | 15/09 a 27/09 | entregue |
 | EP2: Arquitetura e Protótipo Inicial | 28/09 a 11/10 | entregue (`relatorio/EP2_REF04_Talis_Breda.pdf`) |
 | Apresentação intermediária | 13/10 | feita; feedback: definir "operações críticas" |
 | EP3: Desenvolvimento e Validação | 12/10 a 01/11 | PDF gerado (`relatorio/EP3_REF04_Talis_Breda.pdf`); confirmar se foi entregue e se houve feedback |
-| **EP4: Consolidação e Avaliação** | **02/11 a 15/11** | **em andamento: S0 a S8 concluídas, S9 parcial (TASK-41 feita; TASK-39 e TASK-40 pendentes)** |
+| **EP4: Consolidação e Avaliação** | **02/11 a 15/11** | **concluída em 08/11; PDF em `relatorio/EP4_REF04_Talis_Breda.pdf`, falta entregar no Moodle** |
 | Apresentação de consolidação | 17/11 | |
 | Ajustes finais | 18/11 a 30/11 | |
 | Workshop | 01/12 | **confirmado**, auditório da FAPEU |
@@ -495,7 +495,7 @@ Análise crítica do artigo DLBAC, "Toward Deep Learning Based Access Control" (
   - correções do `preparar_modelo.py`;
   - documentação completa em `docs/funcionamento/`.
 - Modelo oficial `f625f69cf2ea319c` preparado (10.000 solicitações, seed 42) e evidências de IA e RIA02 geradas.
-- **Exceção de quórum para vaga sem outro ocupante** (feature `specs/wip/serventias-pequenas/`, commits `21b6bca` em diante, prefixo `[serventias-pequenas]`):
+- **Exceção de quórum para vaga sem outro ocupante** (feature `specs/done/serventias-pequenas/`, commits `21b6bca` em diante, prefixo `[serventias-pequenas]`):
   - critério "por vaga impossível", adotado em 08/11 sem esperar o tutor;
   - quando o solicitante (oficial ou substituto, nível final 2 ou 3) é o único aprovador ativo do seu papel na serventia, ele ocupa a vaga desse papel com uma aprovação comum assinada;
   - a decisão é gravada em `operacao_criada.excecao` e não é recalculada;
@@ -505,21 +505,17 @@ Análise crítica do artigo DLBAC, "Toward Deep Learning Based Access Control" (
   - a política passou para `piso-v3`;
   - a cena 7 da demo mudou (a aprovação da Ana no próprio pedido de nível 2 é aceita, mas ela não fecha sozinha);
   - riscos documentados em `docs/funcionamento/10-garantias-e-limites.md` e no catálogo (R-03: desativação por SQL abre a exceção).
-- Suíte: 294 testes. Catálogo de avaliação: 46 itens (43 passaram, 3 riscos aceitos).
-
-### Não commitado (de propósito)
-- Evidências em `evidencias/`, já regeradas em 08/11 depois da exceção:
-  - `testes_ep4.txt`, com 294 testes;
-  - `avaliacao_ep4.*`, com 46 itens;
-  - `demo_ep4.txt`, com o modelo, 48 eventos e 14 tentativas bloqueadas;
-  - `cadeia.html`, com a prova do evento 48, que é a execução da operação da cena de IA.
-
-  Elas entram no commit final da EP4.
+  - feature finalizada (`/bry-finish`) em 08/11; specs em `specs/done/serventias-pequenas/`.
+- **Testemunha de checkpoints** (feature `specs/done/testemunha-checkpoints/`, 08/11, sem commit), em resposta ao feedback da EP3 ("reduzir as limitações dos checkpoints"):
+  - cada checkpoint vai também para `REF04_DIR_TESTEMUNHA` (volume `./testemunha` no Compose), que o serviço nunca lê;
+  - o verificador aceita `--testemunha`: checkpoint presente na testemunha e ausente no servidor (ou com outra raiz) é problema; ausente só na testemunha é aviso;
+  - a demo mostra o superusuário apagando eventos e o arquivo de checkpoints do servidor, e a testemunha ainda detectando o truncamento;
+  - limite: na PoC as duas cópias ficam na mesma máquina, e a chave do serviço ainda forja checkpoints.
+- Suíte: 313 testes. Catálogo de avaliação: 48 itens (45 passaram, 3 riscos aceitos).
 
 ### Próximos passos
-1. Todas as tarefas da exceção estão feitas (`specs/wip/serventias-pequenas/03-plan.md`); falta o `/bry-finish` dela.
-2. EP4, TASK-40: `ao_vivo.sh`, guia, colinha e README com o preparo do modelo e a visualização. A lista da demo automática no guia já foi atualizada.
-3. EP4, TASK-45 a TASK-48: relatório (incluindo a exceção de quórum como decisão provisória e seus riscos), PDF, revisão final e commit das evidências e do relatório.
+1. EP4 concluída em 08/11 (TASK-01 a TASK-48). Commits por feature: `1069058` (fechamento da exceção de quórum), `1368e8e` (demo, TASK-40), `bb5ce2e` (testemunha de checkpoints) e o commit final com evidências, relatório, PDF, plano e handoff. Falta o `/bry-finish` da EP4 e preparar a apresentação de 17/11.
+2. Se o template do Moodle chegar, adaptar o relatório a ele antes de entregar.
 
 ### Pendências externas
 - Template do Moodle: tentar obter até 12/11.

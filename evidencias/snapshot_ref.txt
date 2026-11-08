@@ -1,0 +1,9 @@
+snapshot do REF
+resultado: sucesso
+url: https://staging-infraref.lab.rec.br/app
+capturado_em: 2026-11-07T00:51:21+00:00
+limite: 100
+atos: 0
+arquivo: dados/snapshot_ref.json
+token: presente
+observacao: a API respondeu sem atos para este token

@@ -1,0 +1,130 @@
+Bootstrap: ana (oficial) e bruno (substituto) da serventia titular, rui (corregedor), carla (escrevente, solicitante).
+Relógio da demo: início em 2026-11-06T13:00:00+00:00 (10:00 em Brasília).
+
+============================================================================
+1. Caminho feliz: retificação de naturalidade (OP-01, nível 1)
+============================================================================
+  carla cria a operação                                        -> estado=criada aprovações=[]/1
+  regras: OP-01: retificação de atributo não identificador (registrado.naturalidade) exige nível 1
+  ana aprova (assina o envelope com sua chave local)           -> estado=aprovada aprovações=['ana']/1
+  carla executa                                                -> estado=executada aprovações=['ana']/1
+
+============================================================================
+2. Alteração do conteúdo entre as duas aprovações (OP-02, nível 2)
+============================================================================
+  carla pede retificação do NOME                               -> estado=criada aprovações=[]/2
+  ana aprova                                                   -> estado=em_aprovacao aprovações=['ana']/2
+  carla troca o nome depois da 1a aprovação                    -> estado=criada aprovações=[]/2
+  bruno aprova a versão que tinha visto antes                  -> BLOQUEADO (conteudo_divergente)
+  tentativa de executar                                        -> BLOQUEADO (estado_invalido:criada)
+  ana aprova a versão nova                                     -> estado=em_aprovacao aprovações=['ana']/2
+  bruno aprova a versão nova                                   -> estado=aprovada aprovações=['ana', 'bruno']/2
+  execução                                                     -> estado=executada aprovações=['ana', 'bruno']/2
+
+============================================================================
+3. Replay, reutilização, autoaprovação e papel fora da vaga
+============================================================================
+  ana aprova                                                   -> estado=aprovada aprovações=['ana']/1
+  a mesma aprovação é reenviada                                -> BLOQUEADO (replay)
+  a aprovação é usada em outra operação                        -> BLOQUEADO (envelope_de_outra_operacao)
+  carla tenta aprovar o próprio pedido                         -> BLOQUEADO (solicitante_nao_pode_aprovar)
+
+============================================================================
+4. Retificação de filiação exige o corregedor (OP-03, nível 3)
+============================================================================
+  carla pede retificação do nome do genitor                    -> estado=criada aprovações=[]/3
+  vagas pendentes: oficial, substituto, corregedor
+  ana (oficial) aprova                                         -> estado=em_aprovacao aprovações=['ana']/3
+  bruno (substituto) aprova                                    -> estado=em_aprovacao aprovações=['ana', 'bruno']/3
+  tentativa de executar sem o corregedor                       -> BLOQUEADO (corregedor_exigido)
+  rui (corregedor) aprova                                      -> estado=aprovada aprovações=['ana', 'bruno', 'rui']/3
+  execução                                                     -> estado=executada aprovações=['ana', 'bruno', 'rui']/3
+
+============================================================================
+5. Cadastro governado de aprovador (OP-05, nível 3)
+============================================================================
+  ana (oficial) tenta cadastrar eva só com o próprio endosso   -> BLOQUEADO (endossos_insuficientes)
+  cadastro com endossos de ana, bruno e rui                    -> cadastrado: eva
+
+============================================================================
+6. Insider com acesso ao banco altera o conteúdo já aprovado
+============================================================================
+  ana aprova                                                   -> estado=aprovada aprovações=['ana']/1
+  UPDATE direto em solicitacoes (valor aprovado trocado)
+  tentativa de executar                                        -> BLOQUEADO (conteudo_adulterado)
+
+============================================================================
+7. Cena adversarial: insider tenta fechar sozinho uma operação de nível 2
+============================================================================
+  ana (oficial) pede a retificação do NOME (OP-02, nível 2)    -> estado=criada aprovações=[]/2
+  regra registrada: exceção: a vaga de oficial não tem outro ocupante ativo na serventia; o solicitante a ocupa com aprovação assinada
+  vagas pendentes: oficial (o solicitante, por exceção), substituto
+  ana aprova o próprio pedido (aceito só na vaga de oficial)   -> estado=em_aprovacao aprovações=['ana']/2
+  ana aprova de novo, tentando ocupar também a vaga do substituto -> BLOQUEADO (aprovador_repetido)
+  ana tenta executar só com a própria aprovação                -> BLOQUEADO (estado_invalido:em_aprovacao)
+  carla pede a mesma retificação; ana é a única aprovadora     -> estado=criada aprovações=[]/2
+  ana aprova                                                   -> estado=em_aprovacao aprovações=['ana']/2
+  ana aprova de novo, tentando ocupar a vaga do substituto     -> BLOQUEADO (aprovador_repetido)
+  ana tenta executar com uma só aprovação                      -> BLOQUEADO (estado_invalido:em_aprovacao)
+  carla troca o nome depois da aprovação de ana                -> estado=criada aprovações=[]/2
+  bruno aprova a versão nova                                   -> estado=em_aprovacao aprovações=['bruno']/2
+  tentativa de executar: a aprovação de ana não vale mais      -> BLOQUEADO (estado_invalido:em_aprovacao)
+  ledger da operação 94d22789: tentativa_bloqueada registrada para aprovador_repetido, estado_invalido:em_aprovacao
+  ledger da operação 9c160b95: tentativa_bloqueada registrada para aprovador_repetido, estado_invalido:em_aprovacao, estado_invalido:em_aprovacao
+
+============================================================================
+8. Cena de IA: o classificador eleva uma OP-01 para o nível 3
+============================================================================
+  modelo f625f69cf2ea319c (lr, calibração isotonic, seed dos dados 42)
+  sha256 do modelo: f625f69cf2ea319c7b1da00aca4fd6f2bbdb54fd06dec0c4abaff0961fd86428
+  relógio em 2026-11-07T01:00:00+00:00 (22:00 em Brasília, fora do expediente)
+  carla soma 6 pedidos nas últimas 24 h, contando as cenas anteriores
+  sinais: hora 22, volume_24h 6, rejeicoes_30d 0, conflitos 2 (genitor do ato)
+  pré-verificação: sugestão 3, probabilidades {'1': '0.0000', '2': '0.2819', '3': '0.7181'}
+  carla pede retificação de naturalidade (OP-01)               -> estado=criada aprovações=[]/3
+  OP-01: nível do piso 1 -> nível final 3
+  vagas pendentes: oficial, substituto, corregedor
+  justificativa: OP-01: retificação de atributo não identificador (registrado.naturalidade) exige nível 1 | IA f625f69cf2ea319c: risco eleva para nível 3 (principais fatores: conflitos, fora_expediente, log_volume_24h)
+  explicação no ledger: conflitos (+5.3002), fora_expediente (+3.7313), log_volume_24h (+3.1164)
+  ana (oficial) aprova                                         -> estado=em_aprovacao aprovações=['ana']/3
+  bruno (substituto) aprova                                    -> estado=em_aprovacao aprovações=['ana', 'bruno']/3
+  tentativa de executar sem o corregedor                       -> BLOQUEADO (corregedor_exigido)
+  rui (corregedor) aprova                                      -> estado=aprovada aprovações=['ana', 'bruno', 'rui']/3
+  execução                                                     -> estado=executada aprovações=['ana', 'bruno', 'rui']/3
+
+============================================================================
+9. Integridade do ledger com checkpoints de Merkle
+============================================================================
+  ana emite checkpoint sob demanda: 48 eventos, raiz 01e7fc0206ba288e...
+  verificação: 48 eventos, 5 checkpoints, íntegro=True
+  exportação íntegra gravada em exportado/ledger_demo.json (entrada de scripts/visualizar.py)
+  papel da aplicação tenta DELETE: InsufficientPrivilege
+  administrador tenta DELETE: trigger bloqueia (RaiseException)
+  superusuário desliga o trigger e apaga os 3 últimos eventos (truncamento)
+  verificação: íntegro=False
+    - truncamento: o checkpoint cobre 48 eventos, o ledger tem 45
+  superusuário apaga também o arquivo de checkpoints do servidor
+  verificação pela API, só com o servidor: íntegro=True (o truncamento passa)
+  verificador com a cópia da testemunha: íntegro=False
+    - truncamento: o checkpoint cobre 48 eventos, o ledger tem 45
+    - checkpoint de 7 eventos presente na testemunha e ausente no servidor
+    - checkpoint de 15 eventos presente na testemunha e ausente no servidor
+    - checkpoint de 26 eventos presente na testemunha e ausente no servidor
+    - checkpoint de 48 eventos presente na testemunha e ausente no servidor
+
+============================================================================
+Resumo (antes do truncamento)
+============================================================================
+  48 eventos no ledger; 14 tentativas bloqueadas registradas:
+    aprovador_repetido: 2
+    conteudo_adulterado: 1
+    conteudo_divergente: 1
+    corregedor_exigido: 2
+    endossos_insuficientes: 1
+    envelope_de_outra_operacao: 1
+    estado_invalido:criada: 1
+    estado_invalido:em_aprovacao: 3
+    replay: 1
+    solicitante_nao_pode_aprovar: 1
+  checkpoints gravados fora do banco: 5, com cópia idêntica na testemunha (exportado/testemunha_demo/checkpoints.jsonl)
+  cena de IA: modelo f625f69cf2ea319c

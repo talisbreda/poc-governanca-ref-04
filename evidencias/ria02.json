@@ -1,0 +1,108 @@
+{
+  "gerado_em": "2026-11-07T22:05:38+00:00",
+  "commit": "c687ec6",
+  "modelo": {
+    "versao": "f625f69cf2ea319c",
+    "diretorio": "/home/talis.breda/ufsc/poc/ref04-governanca/modelos",
+    "dados": "solicitacoes_42.jsonl",
+    "seed": 42
+  },
+  "n": 2021,
+  "linha_de_base": {
+    "n": 2021,
+    "taxa_elevacao": 0.2192,
+    "nivel_final_medio": 2.0406,
+    "elevacoes_necessarias": 511,
+    "elevacoes_corretas": 398,
+    "elevacoes_indevidas": 45,
+    "elevacoes_omitidas": 113,
+    "taxa_deteccao": 0.7789,
+    "casos_afetados": 0,
+    "elevacoes_necessarias_perdidas": 0,
+    "violacoes_piso": 0
+  },
+  "cenarios": [
+    {
+      "nome": "horario_comercial",
+      "n": 2021,
+      "taxa_elevacao": 0.1658,
+      "nivel_final_medio": 1.9822,
+      "elevacoes_necessarias": 511,
+      "elevacoes_corretas": 311,
+      "elevacoes_indevidas": 24,
+      "elevacoes_omitidas": 200,
+      "taxa_deteccao": 0.6086,
+      "casos_afetados": 120,
+      "elevacoes_necessarias_perdidas": 87,
+      "violacoes_piso": 0,
+      "delta": {
+        "taxa_elevacao": -0.0534,
+        "nivel_final_medio": -0.0584,
+        "casos_afetados": 120
+      }
+    },
+    {
+      "nome": "volume_dividido",
+      "n": 2021,
+      "taxa_elevacao": 0.1727,
+      "nivel_final_medio": 1.9881,
+      "elevacoes_necessarias": 511,
+      "elevacoes_corretas": 333,
+      "elevacoes_indevidas": 16,
+      "elevacoes_omitidas": 178,
+      "taxa_deteccao": 0.6517,
+      "casos_afetados": 106,
+      "elevacoes_necessarias_perdidas": 65,
+      "violacoes_piso": 0,
+      "delta": {
+        "taxa_elevacao": -0.0465,
+        "nivel_final_medio": -0.0524,
+        "casos_afetados": 106
+      }
+    },
+    {
+      "nome": "outro_escrevente",
+      "n": 2021,
+      "taxa_elevacao": 0.2172,
+      "nivel_final_medio": 2.0386,
+      "elevacoes_necessarias": 511,
+      "elevacoes_corretas": 398,
+      "elevacoes_indevidas": 41,
+      "elevacoes_omitidas": 113,
+      "taxa_deteccao": 0.7789,
+      "casos_afetados": 10,
+      "elevacoes_necessarias_perdidas": 2,
+      "violacoes_piso": 0,
+      "delta": {
+        "taxa_elevacao": -0.002,
+        "nivel_final_medio": -0.002,
+        "casos_afetados": 10
+      }
+    },
+    {
+      "nome": "combinado",
+      "n": 2021,
+      "taxa_elevacao": 0.1222,
+      "nivel_final_medio": 1.9317,
+      "elevacoes_necessarias": 511,
+      "elevacoes_corretas": 244,
+      "elevacoes_indevidas": 3,
+      "elevacoes_omitidas": 267,
+      "taxa_deteccao": 0.4775,
+      "casos_afetados": 219,
+      "elevacoes_necessarias_perdidas": 154,
+      "violacoes_piso": 0,
+      "delta": {
+        "taxa_elevacao": -0.097,
+        "nivel_final_medio": -0.1089,
+        "casos_afetados": 219
+      }
+    }
+  ],
+  "limitacoes": [
+    "O rótulo latente do gerador é uma referência sintética; ele não é verdade sobre o mundo.",
+    "O cenário outro_escrevente exige a cooperação de um escrevente, porque o papel vem do token verificado.",
+    "O ataque consegue evitar elevações, mas não furar o piso: o nível final é max(piso, sugestão).",
+    "O resultado depende do modelo único da EP4, treinado com 10.000 solicitações e seed 42."
+  ]
+}

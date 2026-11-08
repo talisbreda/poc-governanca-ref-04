@@ -187,9 +187,10 @@ Cada seção `###` é um commit (Conventional Commits em inglês, imperativo, pr
   - Done quando: modelo ausente encerra com instrução clara; `--sem-modelo` é o único modo que pula a cena; a cena de IA eleva uma OP-01 para nível 3 e exige corregedor
   - Nota: relógio fixo da demo (início 10:00 e cena de IA às 22:00 em Brasília); o modelo é ligado só na cena 8, para as demais cenas mostrarem o piso de forma previsível. A demo grava `exportado/ledger_demo.json` antes do truncamento, entrada da página de exemplo da TASK-38. Validada com modelo temporário de 2.000 solicitações fora do repositório; `tests/test_demo.py` cobre o portão do modelo
 
-- [ ] TASK-40: Atualizar `scripts/ao_vivo.sh`, `docs/guia-da-demo.md`, `docs/comandos-da-demo.md` e `README.md` com preparação do modelo e visualização
+- [x] TASK-40: Atualizar `scripts/ao_vivo.sh`, `docs/guia-da-demo.md`, `docs/comandos-da-demo.md` e `README.md` com preparação do modelo e visualização
   - Spec ref: AC-49, AC-50, D9
   - Done quando: a ordem preparar, subir, demonstrar, visualizar e verificar está documentada e os atalhos funcionam
+  - Nota (08/11): atalhos novos `preparar_modelo`, `visualizar` e `visualizar_demo`; `ativar_ia` avisa quando falta o modelo; `demo_automatica` passou a rodar no host, para a exportação da demo ficar em `exportado/`. Dois defeitos achados no teste ao vivo: `reiniciar` subia a imagem antiga (agora usa `--build`) e mantinha os checkpoints de ensaios anteriores, que acusavam truncamento no ledger novo (agora os apaga pelo container, dono da pasta). Testado de ponta a ponta: demo automática com a página da cena de IA, e o caminho ao vivo com criação, aprovações, execução, exportação, página, verificação e prova
 
 - [x] TASK-41: Atualizar `scripts/snapshot_ref.py` para gravar `evidencias/snapshot_ref.txt` com token ausente, falha HTTP ou sucesso, sem vazar o token
   - Spec ref: AC-51, D9
@@ -209,21 +210,25 @@ Cada seção `###` é um commit (Conventional Commits em inglês, imperativo, pr
   - Spec ref: AC-34, AC-35, AC-36, AC-37, AC-52
   - Done quando: `completo: true`; nenhum item `falhou`, `pulado`, `nao_executado` ou `sem_teste`
 
-- [ ] TASK-45: Atualizar `relatorio/relatorio.html` com as seções da EP4, as correções da revisão e a comparação planejado versus realizado
+- [x] TASK-45: Atualizar `relatorio/relatorio.html` com as seções da EP4, as correções da revisão e a comparação planejado versus realizado
   - Spec ref: AC-50, D9
   - Done quando: o HTML cobre solução, arquitetura, funcionamento, metodologia, resultados, RIA02, RIA03, RF07, limitações, discussão crítica e pendências; não há travessão
+  - Nota (08/11): relatório reescrito para a EP4, com 18 seções: metodologia de avaliação, falhas e ataques, RIA02, RIA03, RF07, planejado versus realizado e discussão crítica; exceção de quórum descrita como decisão provisória, com seus riscos. Corrigidos a subconfiança do modelo, o mecanismo de aprovação do REF ("não vincula conteúdo nem guarda histórico") e o `openapi.json` como disponível. Desempenho segue as medições da EP3 (`metricas_ep3`), com a fonte citada
 
-- [ ] TASK-46: Gerar `relatorio/EP4_REF04_Talis_Breda.pdf` e revisar o PDF
+- [x] TASK-46: Gerar `relatorio/EP4_REF04_Talis_Breda.pdf` e revisar o PDF
   - Spec ref: AC-50, D9
   - Done quando: o PDF abre, tem paginação correta, não tem texto cortado e não usa travessão
+  - Nota (08/11): PDF com 10 páginas A4, revisado visualmente; sem texto cortado nem travessões
 
-- [ ] TASK-47: Revisão final de segurança e escopo
+- [x] TASK-47: Revisão final de segurança e escopo
   - Spec ref: AC-51, AC-52
   - Done quando: `git status` não mostra `.env`, chaves, modelos ou dados sintéticos; `grep` por `piso-v1` e `CAMPOS_V2` está vazio em `src/` e `tests/`; a verificação independente continua íntegra
+  - Nota (08/11): nenhum `.env`, chave, modelo ou dado sintético fora do `.gitignore`; nenhum valor secreto do `.env` nos 123 arquivos versionáveis; `piso-v1`, `piso-v2` e `CAMPOS_V2` ausentes de `src/` e `tests/`; verificador íntegro no ledger da demo (48 eventos, 5 checkpoints) e no da demo ao vivo; suíte com 294 testes passando
 
-- [ ] TASK-48: Commit `[ep4] add ep4 evidence and report`
+- [x] TASK-48: Commit `[ep4] add ep4 evidence and report`
   - Spec ref: AC-49, AC-50, AC-51, AC-52
   - Done quando: `git log` mostra o commit; a árvore de trabalho está limpa
+  - Nota (08/11): o trabalho pendente foi separado em commits por feature, a pedido do Talis: fechamento da exceção de quórum, TASK-40 (demo), testemunha de checkpoints e, por fim, este commit com evidências, relatório, PDF, plano e handoff
 
 ## Ordem sugerida de implementação
 1. TASK-01 e TASK-02 (preparação)

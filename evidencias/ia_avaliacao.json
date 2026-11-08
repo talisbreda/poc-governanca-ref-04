@@ -2,65 +2,65 @@
   "modelo": "lr",
   "calibracao": "isotonic",
   "brier_validacao": {
-    "sigmoid": 0.1841,
-    "isotonic": 0.1808
+    "sigmoid": 0.177,
+    "isotonic": 0.1735
   },
   "dados": "solicitacoes_42.jsonl",
   "seed_dados": "42",
-  "n_holdout": 981,
+  "n_holdout": 2021,
   "f1_por_classe": {
-    "1": 0.9137,
-    "2": 0.9005,
-    "3": 0.9058
+    "1": 0.9199,
+    "2": 0.8948,
+    "3": 0.9067
   },
-  "f1_macro": 0.9067,
-  "brier": 0.1625,
-  "ece": 0.0608,
+  "f1_macro": 0.9072,
+  "brier": 0.1705,
+  "ece": 0.0723,
   "faixas_confiabilidade": [
     {
       "faixa": [
         0.5,
         0.6
       ],
-      "n": 152,
-      "confianca_media": 0.5588,
-      "acuracia": 0.7632
+      "n": 306,
+      "confianca_media": 0.5551,
+      "acuracia": 0.7712
     },
     {
       "faixa": [
         0.6,
         0.7
       ],
-      "n": 66,
-      "confianca_media": 0.6496,
-      "acuracia": 0.6818
+      "n": 171,
+      "confianca_media": 0.6579,
+      "acuracia": 0.7076
     },
     {
       "faixa": [
         0.7,
         0.8
       ],
-      "n": 115,
-      "confianca_media": 0.7614,
-      "acuracia": 0.8
+      "n": 222,
+      "confianca_media": 0.7576,
+      "acuracia": 0.8153
     },
     {
       "faixa": [
         0.8,
         0.9
       ],
-      "n": 184,
-      "confianca_media": 0.8518,
-      "acuracia": 0.9402
+      "n": 512,
+      "confianca_media": 0.8421,
+      "acuracia": 0.9434
     },
     {
       "faixa": [
         0.9,
         1.0
       ],
-      "n": 464,
-      "confianca_media": 0.9832,
-      "acuracia": 0.9957
+      "n": 810,
+      "confianca_media": 0.9879,
+      "acuracia": 0.9963
     }
   ],
   "matriz_confusao": {
@@ -71,30 +71,44 @@
     ],
     "linhas_rotulo_colunas_sugestao": [
       [
-        217,
-        6,
+        448,
+        10,
         0
       ],
       [
-        35,
-        421,
-        5
+        68,
+        821,
+        39
       ],
       [
         0,
-        47,
-        250
+        76,
+        559
       ]
     ]
   },
-  "acuracia_piso": 0.7492,
-  "acuracia_final": 0.9052,
+  "acuracia_piso": 0.7472,
+  "acuracia_final": 0.9045,
   "elevacoes": {
-    "necessarias": 246,
-    "corretas": 177,
-    "indevidas": 8,
-    "omitidas": 69
+    "necessarias": 511,
+    "corretas": 398,
+    "indevidas": 45,
+    "omitidas": 113
+  },
+  "taxa_elevacao": 0.2192,
+  "precisao_elevacoes": 0.8984,
+  "recall_elevacoes": 0.7789,
+  "niveis_finais": {
+    "1": 516,
+    "2": 907,
+    "3": 598
+  },
+  "custo_aprovacoes": {
+    "piso_medio": 1.8006,
+    "final_medio": 2.0406,
+    "extras_medio": 0.24,
+    "extras_total": 485
   },
   "violacoes_do_piso": 0,
-  "versao_modelo": "2201f6a2791e98d0"
+  "versao_modelo": "f625f69cf2ea319c"
 }
