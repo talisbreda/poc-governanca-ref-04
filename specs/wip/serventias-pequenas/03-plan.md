@@ -9,7 +9,7 @@
 
 ### Política
 
-- [ ] TASK-01: Criar `politica.excecao_do_solicitante(vagas, papel_solicitante, solicitante_habilitado, outros_do_papel)` e o texto da regra da exceção; mudar `VERSAO` para `piso-v3`
+- [x] TASK-01: Criar `politica.excecao_do_solicitante(vagas, papel_solicitante, solicitante_habilitado, outros_do_papel)` e o texto da regra da exceção; mudar `VERSAO` para `piso-v3`
   - Spec ref: AC-04, AC-05, AC-08; D1, D6
   - Done quando:
     - os testes de unidade em `tests/test_excecao.py` cobrem os casos abaixo, sem banco:

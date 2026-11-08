@@ -6,10 +6,14 @@ de risco pode sugerir um nível maior; o nível final é o máximo entre os dois
 
 A aprovação é organizada em vagas: cada aprovação válida ocupa uma vaga compatível com
 o papel do aprovador, e o quórum é atingido quando todas as vagas estão ocupadas.
+
+Quem pede não aprova, com uma exceção: quando a vaga do papel do solicitante não tem outro
+ocupante possível na serventia, ele mesmo a ocupa com uma aprovação assinada. As demais vagas
+continuam exigindo outras pessoas.
 """
 import re
 
-VERSAO = "piso-v2"
+VERSAO = "piso-v3"
 
 PAPEIS_APROVADORES = {"oficial", "substituto", "corregedor"}
 PAPEIS_SOLICITANTES = {"oficial", "substituto", "escrevente"}
@@ -94,3 +98,24 @@ def preencher_vaga(vagas: list[dict], ocupadas: set[int], papel: str, serventia:
     if not livres:
         raise VagaIndisponivel("papel_ja_representado")
     return livres[0]
+
+
+def excecao_do_solicitante(vagas: list[dict], papel_solicitante: str, solicitante_habilitado: bool,
+                           outros_do_papel: int) -> dict | None:
+    """Vaga que o próprio solicitante pode ocupar, ou None.
+
+    Vale só com duas ou mais vagas (níveis 2 e 3), para uma vaga titular que aceite apenas o papel do
+    solicitante, quando ele é aprovador ativo desse papel na serventia e ninguém mais o é. No nível 1, a
+    única vaga aceita dois papéis, então a exceção nunca se aplica e ninguém executa sozinho.
+    """
+    if len(vagas) < 2 or not solicitante_habilitado or outros_do_papel:
+        return None
+    for i, vaga in enumerate(vagas):
+        if vaga["titular"] and vaga["papeis"] == [papel_solicitante]:
+            return {"vaga": i, "papel": papel_solicitante, "motivo": "vaga_sem_outro_ocupante"}
+    return None
+
+
+def regra_da_excecao(excecao: dict) -> str:
+    return (f"exceção: a vaga de {excecao['papel']} não tem outro ocupante ativo na serventia; "
+            "o solicitante a ocupa com aprovação assinada")

@@ -1,4 +1,4 @@
-"""Política piso-v2: classificação pelo catálogo de operações críticas e preenchimento de vagas (AC-02)."""
+"""Política piso-v3: classificação pelo catálogo de operações críticas e preenchimento de vagas (AC-02)."""
 import pytest
 
 from ref04.politica import VagaIndisponivel, classificar, preencher_vaga, vagas_do_nivel
@@ -25,7 +25,7 @@ def test_deve_classificar_pelo_atributo_exato_quando_ha_um_campo(campo, codigo, 
     resultado = classificar(conteudo)
 
     assert (resultado["codigo_operacao"], resultado["nivel_piso"]) == (codigo, nivel)
-    assert resultado["versao_politica"] == "piso-v2"
+    assert resultado["versao_politica"] == "piso-v3"
 
 
 def test_deve_ser_nivel_3_quando_a_operacao_e_cancelamento():

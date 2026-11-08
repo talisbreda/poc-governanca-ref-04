@@ -1,6 +1,6 @@
 # Spec Técnica: Exceção de quórum para vaga sem outro ocupante
 **Versão:** 1.0
-**Status:** approved
+**Status:** in progress
 **Spec funcional:** specs/wip/serventias-pequenas/01-spec-functional.md
 
 ## Decisões de Arquitetura

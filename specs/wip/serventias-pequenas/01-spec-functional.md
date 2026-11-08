@@ -1,6 +1,6 @@
 # Spec Funcional: Exceção de quórum para vaga sem outro ocupante
 **Versão:** 1.0
-**Status:** approved
+**Status:** in progress
 **Discovery:** specs/wip/serventias-pequenas/discovery.md
 
 > O tutor ainda não respondeu. Esta spec adota o critério **por vaga impossível**, decidido em 08/11/2026, e pode mudar quando ele responder.

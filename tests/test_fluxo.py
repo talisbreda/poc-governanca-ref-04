@@ -48,7 +48,7 @@ def test_deve_registrar_operacao_nivel_e_vagas_quando_a_operacao_e_criada(amb):
 
     evento = amb.http.get(f"/operacoes/{op['id_operacao']}/auditoria").json()["eventos"][0]["payload"]
 
-    assert evento["versao_politica"] == "piso-v2"
+    assert evento["versao_politica"] == "piso-v3"
     assert (evento["codigo_operacao"], evento["nivel_piso"], evento["nivel_final"]) == ("OP-02", 2, 2)
     assert [v["papeis"] for v in evento["vagas"]] == [["oficial"], ["substituto"]]
     assert evento["regras_acionadas"][0].startswith("OP-02")
