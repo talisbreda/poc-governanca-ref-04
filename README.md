@@ -6,7 +6,7 @@ aprovação ao conteúdo exato e mantém um ledger de evidências verificável d
 
 **Estado: EP3 (desenvolvimento e validação).**
 
-- Catálogo de operações críticas em três níveis ([docs/operacoes-criticas.md](docs/operacoes-criticas.md)), com aprovação por vagas: oficial ou substituto; oficial e substituto; mais um corregedor.
+- Catálogo de operações críticas em três níveis ([docs/operacoes-criticas.md](docs/operacoes-criticas.md)), com aprovação por vagas: oficial ou substituto; oficial e substituto; mais um corregedor. Quando ninguém mais na serventia tem o papel de quem pede (níveis 2 e 3), ele ocupa a vaga do próprio papel, e a execução sempre exige outra pessoa.
 - Aprovação assinada em Ed25519 no lado do aprovador; envelope vinculado ao conteúdo e ao ato-alvo.
 - Cadastro governado de aprovadores por endossos assinados; bootstrap na implantação.
 - Execução atômica no registro local, reverificando conteúdo, aprovações e ato.

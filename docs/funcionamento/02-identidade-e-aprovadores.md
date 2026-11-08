@@ -31,7 +31,7 @@ O segredo vem de `REF04_JWT_SECRET`. Na PoC o token é emitido localmente (`ref0
 |---|---|---|
 | Pedir operação | oficial, substituto ou escrevente **da serventia dona do ato** | `_criar_operacao` (`papel_nao_pode_solicitar`, `solicitante_fora_da_serventia`) |
 | Alterar conteúdo | só o próprio solicitante, ainda da serventia titular | `_alterar_conteudo` |
-| Aprovar ou recusar | quem tiver chave cadastrada, estiver ativo e couber numa vaga livre | `_validar_envelope` |
+| Aprovar ou recusar | quem tiver chave cadastrada, estiver ativo e couber numa vaga livre; o solicitante só na exceção de quórum (documento 3, seção 3.8) | `_validar_envelope` |
 | Executar | qualquer usuário autenticado; a execução só depende do quórum | `executar` |
 | Ver a operação (`GET /operacoes/{id}`) | usuários da serventia titular, ou corregedor | `_autorizar_leitura` (403) |
 | Ver a auditoria | oficial da serventia titular, ou corregedor | `_autorizar_leitura(..., auditoria=True)` (403) |

@@ -67,7 +67,7 @@ Fluxo de `aprovar` (`decidir` → `construir_envelope` → `assinar_envelope`):
 3. se qualquer um diverge: `NÃO ASSINADO` e código de saída 2 (`ConteudoNaoConfere`);
 4. se conferem: monta o envelope com um nonce novo e a janela de validade, assina com a chave local e envia `POST /operacoes/{id}/decisoes`.
 
-`revisar` mostra a operação (tipo, ato, solicitante, finalidade, justificativa, cada campo e valor novo, quórum e justificativa do quórum, hash) e faz a mesma conferência.
+`revisar` mostra a operação (tipo, ato, solicitante, finalidade, justificativa, cada campo e valor novo, quórum e justificativa do quórum, a exceção de quórum quando houver, hash) e faz a mesma conferência.
 
 ### Por que recalcular no cliente
 
