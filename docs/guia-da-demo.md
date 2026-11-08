@@ -75,15 +75,17 @@ Todas as operações são sobre o ato de nascimento `111111015520261000012000000
 demo_automatica
 ```
 
-Sete cenários em sequência, num banco próprio (`ref04_demo`); a saída é a de [evidencias/demo_ep3.txt](../evidencias/demo_ep3.txt):
+Nove cenários em sequência, num banco próprio (`ref04_demo`); a saída é a de [evidencias/demo_ep4.txt](../evidencias/demo_ep4.txt). A serventia da demo tem só uma oficial (Ana) e um substituto (Bruno), além da escrevente (Carla), que pede mas não aprova:
 
 1. **Caminho feliz (OP-01):** "Retificação simples, nível 1: uma assinatura basta."
 2. **Alteração entre aprovações (OP-02):** "Ana aprovou, a carla troca o nome, a aprovação antiga do Bruno é barrada. Só executa com as duas aprovações da versão nova." **Entrega pedida pelo catálogo.**
-3. **Replay, reutilização, autoaprovação:** os três barrados.
+3. **Replay, reutilização, autoaprovação e papel fora da vaga:** todos barrados; a escrevente não aprova o próprio pedido (`solicitante_nao_pode_aprovar`).
 4. **Filiação exige corregedor (OP-03):** oficial e substituto não bastam; `corregedor_exigido` até o Rui aprovar.
 5. **Cadastro governado (OP-05):** o oficial sozinho não cadastra; com os três endossos, sim.
 6. **Insider no banco:** valor aprovado trocado direto no banco; a execução detecta.
-7. **Ledger:** checkpoint sob demanda; um superusuário apaga os 3 últimos eventos e a verificação aponta o truncamento.
+7. **Insider tenta fechar sozinho um nível 2:** a Ana pede a retificação do nome. Como ela é a única oficial, a exceção de quórum reserva para ela a vaga de oficial, e a aprovação dela é aceita ali. A segunda aprovação dela é barrada (`aprovador_repetido`), e a execução fica bloqueada enquanto falta o substituto. "Mesmo na serventia de duas pessoas, ninguém executa sozinho."
+8. **IA:** o classificador eleva uma OP-01 para o nível 3, com a explicação dos fatores.
+9. **Ledger:** checkpoint sob demanda; um superusuário apaga os últimos eventos e a verificação aponta o truncamento.
 
 ---
 

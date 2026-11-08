@@ -52,6 +52,20 @@ def test_deve_conferir_os_hashes_quando_revisar_e_executado_com_token(amb_real, 
     assert "Hashes conferidos localmente: OK" in capsys.readouterr().out
 
 
+@pytest.mark.parametrize("solicitante, papel, campo, mostra", [
+    ("ana", "oficial", "registrado.nome", True),               # única oficial, nível 2: exceção
+    ("carla", "escrevente", "registrado.naturalidade", False),
+])
+def test_deve_mostrar_a_excecao_quando_revisar_uma_operacao_que_a_tem(amb_real, capsys, solicitante, papel, campo,
+                                                                     mostra):
+    id_op = amb_real.criar(solicitante=solicitante, papel=papel,
+                           alteracoes=[{"campo": campo, "valor_novo": "Helena Silva"}])["id_operacao"]
+
+    cli.main(["--token", _token(amb_real, "bruno", "substituto"), "revisar", id_op])
+
+    assert ("Exceção: o próprio solicitante ocupa a vaga de oficial" in capsys.readouterr().out) is mostra
+
+
 def test_deve_mostrar_erro_limpo_quando_revisar_e_executado_sem_token(amb_real, capsys):
     id_op = amb_real.criar()["id_operacao"]
 

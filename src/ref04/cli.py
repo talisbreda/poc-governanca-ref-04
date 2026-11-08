@@ -77,6 +77,9 @@ def _resumo(v: dict) -> str:
     for a in v["conteudo"]["alteracoes"]:
         linhas.append(f"  {a['campo']}: -> {a['valor_novo']!r}")
     linhas.append(f"Quórum: {len(v['aprovacoes'])}/{v['quorum_exigido']}  ({'; '.join(v['justificativa_quorum'])})")
+    if v.get("excecao"):
+        linhas.append(f"Exceção: o próprio solicitante ocupa a vaga de {v['excecao']['papel']}, porque ninguém mais "
+                      "na serventia tem esse papel; as demais vagas exigem outras pessoas")
     linhas.append(f"Hash da solicitação: {v['hash_solicitacao']}")
     return "\n".join(linhas)
 

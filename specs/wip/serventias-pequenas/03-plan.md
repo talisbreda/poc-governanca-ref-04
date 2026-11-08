@@ -72,11 +72,11 @@
 
 ### CLI e demo
 
-- [ ] TASK-08: Mostrar a exceção no resumo da CLI (`cli._resumo`)
+- [x] TASK-08: Mostrar a exceção no resumo da CLI (`cli._resumo`)
   - Spec ref: AC-12; D7
   - Done quando: `ref04-aprovador revisar` exibe uma linha com o papel e a vaga ocupada pelo solicitante quando há exceção, e nada quando `excecao` é `null`; `tests/test_cli.py` cobre os dois casos.
 
-- [ ] TASK-09: Ajustar a cena 7 de `scripts/demo.py` e o que o guia e a colinha da demo dizem dela
+- [x] TASK-09: Ajustar a cena 7 de `scripts/demo.py` e o que o guia e a colinha da demo dizem dela
   - Spec ref: D8
   - Done quando:
     - a cena mostra o seguinte, nesta ordem:
@@ -86,6 +86,7 @@
       4. a execução é bloqueada enquanto falta o substituto;
     - o restante da cena (pedido da escrevente, alteração que invalida a aprovação) continua igual;
     - `docs/guia-da-demo.md` e `docs/comandos-da-demo.md` descrevem o que aparece;
+  - Nota: a colinha não descreve a demo automática, então só o guia mudou; a lista da demo automática no guia estava desatualizada (7 cenas) e passou a refletir as 9 cenas atuais. A demo ao vivo cria as operações com o token da escrevente e não é afetada
     - `tests/test_demo.py` passa.
 
 ### Documentação
