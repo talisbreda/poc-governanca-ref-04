@@ -22,6 +22,9 @@ services:
       # Chave pública que valida a assinatura dos metadados do modelo. A privada fica fora do container.
       REF04_CHAVE_MODELO: ${REF04_CHAVE_MODELO:-chaves/modelo.pub}
       REF04_INTERVALO_CHECKPOINT: ${REF04_INTERVALO_CHECKPOINT:-300}
+      # Testemunha: cópia de cada checkpoint num volume separado, que representa outro domínio de
+      # confiança. Em produção, esse volume ficaria em outro servidor ou organização.
+      REF04_DIR_TESTEMUNHA: ${REF04_DIR_TESTEMUNHA-testemunha}
     depends_on:
       db:
         condition: service_healthy
@@ -30,6 +33,7 @@ services:
     volumes:
       - ./chaves:/app/chaves
       - ./checkpoints:/app/checkpoints
+      - ./testemunha:/app/testemunha
       - ./modelos:/app/modelos
     command: >
       sh -c "python -m ref04.migracao &&

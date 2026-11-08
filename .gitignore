@@ -9,5 +9,6 @@ __pycache__/
 chaves_aprovadores/
 exportado/
 checkpoints/
+testemunha/
 dados/solicitacoes_*.jsonl
 modelos/

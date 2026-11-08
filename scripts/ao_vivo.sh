@@ -1,6 +1,7 @@
 # Atalhos para a demonstração ao vivo (zsh ou bash). Ver docs/guia-da-demo.md.
 #   cd ref04-governanca && source scripts/ao_vivo.sh && preparar_modelo && reiniciar
 # Ordem: preparar_modelo, reiniciar (sobe tudo), cenas, exportar, visualizar, verificar.
+# Os checkpoints têm duas cópias: checkpoints/ (servidor) e testemunha/ (outro domínio de confiança).
 # Requer: docker compose, .venv com o pacote instalado, jq e curl.
 
 RAIZ=$PWD
@@ -55,12 +56,13 @@ preparar() {
     | _dc exec -T app python -m ref04.bootstrap -
 }
 
-# Apaga o banco e os checkpoints e sobe tudo de novo, sem o modelo de risco (cenas previsíveis), com o
-# bootstrap feito. Os checkpoints ficam fora do banco e pertencem ao container: sem apagá-los, os de um
-# ensaio anterior acusariam truncamento no ledger novo. Reconstrói a imagem, para a API rodar o código atual.
+# Apaga o banco e as duas cópias dos checkpoints e sobe tudo de novo, sem o modelo de risco (cenas
+# previsíveis), com o bootstrap feito. Os checkpoints ficam fora do banco e pertencem ao container: sem
+# apagá-los, os de um ensaio anterior acusariam truncamento no ledger novo. Reconstrói a imagem, para a API
+# rodar o código atual.
 reiniciar() {
   _dc down -v
-  _dc run --rm --no-deps -T app rm -f /app/checkpoints/checkpoints.jsonl
+  _dc run --rm --no-deps -T app rm -f /app/checkpoints/checkpoints.jsonl /app/testemunha/checkpoints.jsonl
   REF04_MODELO_ATIVO=sem-modelo _dc up -d --build
   _esperar_api
   rm -rf "$EXP"
@@ -153,6 +155,12 @@ insider_trunca() {
               ALTER TABLE eventos ENABLE TRIGGER eventos_sem_alteracao;"
 }
 
+# Quem controla o servidor apaga também o arquivo de checkpoints do servidor (não alcança a testemunha).
+# Uso: insider_apaga_checkpoints
+insider_apaga_checkpoints() {
+  _dc exec -T app rm -f /app/checkpoints/checkpoints.jsonl && echo "checkpoints do servidor apagados"
+}
+
 # Checkpoint sob demanda (oficial). Uso: checkpoint
 checkpoint() {
   curl -s -X POST $API/ledger/checkpoints -H "Authorization: Bearer $TK_ANA" | jq '{tamanho, raiz, emitido_em}'
@@ -168,11 +176,18 @@ exportar() {
   echo "$(wc -l < "$EXP/ledger.jsonl") eventos e $(wc -l < "$EXP/checkpoints.jsonl") checkpoints em exportado/"
 }
 
-# Verificador independente. Uso: verificar [ARQUIVO_LEDGER] [--prova arquivo]
+# Verificador independente, com a cópia da testemunha lida direto do volume dela (nunca pela API).
+# Uso: verificar [ARQUIVO_LEDGER] [--prova arquivo]   |   verificar_sem_testemunha [ARQUIVO_LEDGER]
 verificar() {
   local ledger=${1:-$EXP/ledger.jsonl}
   [ $# -gt 0 ] && shift
-  ref04-verificador "$ledger" --chave-servico "$CHAVE_SERVICO" --checkpoints "$EXP/checkpoints.jsonl" "$@"
+  local extra=()
+  [ -f "$RAIZ/testemunha/checkpoints.jsonl" ] && extra=(--testemunha "$RAIZ/testemunha/checkpoints.jsonl")
+  ref04-verificador "$ledger" --chave-servico "$CHAVE_SERVICO" --checkpoints "$EXP/checkpoints.jsonl" \
+    "${extra[@]}" "$@"
+}
+verificar_sem_testemunha() {
+  ref04-verificador "${1:-$EXP/ledger.jsonl}" --chave-servico "$CHAVE_SERVICO" --checkpoints "$EXP/checkpoints.jsonl"
 }
 
 # Página estática da cadeia (RF07), gerada só com dados públicos e aberta no navegador.
@@ -187,7 +202,7 @@ _visualizar() {
   if command -v xdg-open > /dev/null; then (xdg-open "$saida" > /dev/null 2>&1 &); fi
 }
 visualizar()      { _visualizar "$EXP/exportacao.json" "$EXP/checkpoints.jsonl" "$EXP/cadeia.html" "$@"; }
-visualizar_demo() { _visualizar "$EXP/ledger_demo.json" "$EXP/checkpoints_demo/checkpoints.jsonl" \
+visualizar_demo() { _visualizar "$EXP/ledger_demo.json" "$EXP/testemunha_demo/checkpoints.jsonl" \
                                 "$EXP/cadeia_demo.html" "$@"; }
 
 # Prova de inclusão do evento SEQ, verificada offline contra os checkpoints. Uso: prova SEQ

@@ -41,6 +41,7 @@ from ref04.fontes import FonteSnapshot  # noqa: E402
 from ref04.ia.modelo import ModeloRisco  # noqa: E402
 from ref04.modelos import AprovadorEntrada  # noqa: E402
 from ref04.servico import Servico  # noqa: E402
+from ref04.verificador import verificar_cadeia  # noqa: E402
 
 DSN_ADMIN = os.environ.get("REF04_DSN_ADMIN", "postgresql://postgres:postgres@localhost/ref04_demo")
 DSN = os.environ.get("REF04_DSN", "postgresql://ref04_app:ref04@localhost/ref04_demo")
@@ -140,10 +141,14 @@ def main(argv=None):
     conn = db.conectar(DSN)
     carregar(conn, FonteSnapshot(RAIZ / "dados" / "snapshot_exemplo.json"))
     dir_checkpoints = RAIZ / "exportado" / "checkpoints_demo"   # fora do banco; recriado a cada execução
-    shutil.rmtree(dir_checkpoints, ignore_errors=True)
+    dir_testemunha = RAIZ / "exportado" / "testemunha_demo"     # cópia em outro domínio de confiança (simulado)
+    for d in (dir_checkpoints, dir_testemunha):
+        shutil.rmtree(d, ignore_errors=True)
+    repositorio = checkpoints.RepositorioComTestemunha(checkpoints.Repositorio(dir_checkpoints),
+                                                       checkpoints.Repositorio(dir_testemunha))
     rel = Relogio(INICIO_DEMO)
     servico = Servico(conn, cripto.gerar_chave(), ExecutorLocal(), chave_hmac=os.urandom(32),
-                      repositorio_checkpoints=checkpoints.Repositorio(dir_checkpoints), relogio=rel)
+                      repositorio_checkpoints=repositorio, relogio=rel)
     http = TestClient(criar_app(servico, SEGREDO))
     chaves = {u: cripto.gerar_chave() for u in EQUIPE}
     bootstrap(conn, servico.ledger, [AprovadorEntrada(id=u, nome=u.title(), papel=p, serventia=s,
@@ -338,14 +343,24 @@ def main(argv=None):
     passo(f"verificação: íntegro={v['integro']}")
     for p in v["problemas"]:
         passo(f"  - {p}")
+    n_checkpoints = len(servico.listar_checkpoints())
+    repositorio.principal.caminho.unlink()
+    passo("superusuário apaga também o arquivo de checkpoints do servidor")
+    v = http.get("/ledger/verificacao").json()
+    passo(f"verificação pela API, só com o servidor: íntegro={v['integro']} (o truncamento passa)")
+    rel = verificar_cadeia(servico.exportar_ledger(), servico.chave_publica_servico, servico.listar_checkpoints(),
+                           repositorio.testemunha.listar())
+    passo(f"verificador com a cópia da testemunha: íntegro={rel.integro}")
+    for p in rel.problemas:
+        passo(f"  - {p}")
 
     print(f"\n{'=' * 76}\nResumo (antes do truncamento)\n{'=' * 76}")
     bloqueios = Counter(e["payload"]["motivo"] for e in eventos_antes if e["tipo"] == "tentativa_bloqueada")
     passo(f"{len(eventos_antes)} eventos no ledger; {sum(bloqueios.values())} tentativas bloqueadas registradas:")
     for motivo, n in sorted(bloqueios.items()):
         passo(f"  {motivo}: {n}")
-    passo(f"checkpoints gravados fora do banco: {len(servico.listar_checkpoints())} "
-          f"({dir_checkpoints.relative_to(RAIZ)}/checkpoints.jsonl)")
+    passo(f"checkpoints gravados fora do banco: {n_checkpoints}, com cópia idêntica na testemunha "
+          f"({dir_testemunha.relative_to(RAIZ)}/checkpoints.jsonl)")
     passo("cena de IA: " + ("pulada (--sem-modelo)" if modelo is None else f"modelo {modelo.versao}"))
     conn.close()
     return 0

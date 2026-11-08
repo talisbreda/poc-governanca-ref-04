@@ -7,6 +7,11 @@ chave registrada no próprio ledger, confere que o solicitante só decidiu nas o
 a exceção de quórum foi registrada na criação (e só na vaga dela) e, com os checkpoints, detecta
 truncamento (remoção dos últimos eventos) e valida provas de inclusão. Eventos posteriores ao último checkpoint ficam
 fora dessa garantia (janela declarada).
+
+Com a cópia da testemunha, obtida fora do serviço, o truncamento é detectado mesmo que o arquivo de
+checkpoints do servidor tenha sido apagado. As duas fontes são comparadas: um checkpoint que está na
+testemunha e falta no servidor, ou que tem outra raiz, é problema; um que falta só na testemunha é
+aviso, porque a testemunha pode ter ficado indisponível sem que o ledger tenha sido adulterado.
 """
 import argparse
 import json
@@ -24,17 +29,51 @@ from .ledger import GENESE, corpo_do_evento
 class Relatorio:
     eventos: int = 0
     problemas: list[str] = field(default_factory=list)
+    avisos: list[str] = field(default_factory=list)
 
     @property
     def integro(self) -> bool:
         return not self.problemas
 
 
-def verificar_cadeia(eventos: list[dict], chave_servico_b64: str, checkpoints: list[dict] | None = None) -> Relatorio:
+def unir_fontes(servidor: list[dict] | None, testemunha: list[dict] | None) -> list[dict]:
+    """Checkpoints das duas fontes, sem repetir os idênticos."""
+    unidos = list(servidor or [])
+    for cp in testemunha or []:
+        if cp not in unidos:
+            unidos.append(cp)
+    return unidos
+
+
+def comparar_testemunha(servidor: list[dict], testemunha: list[dict]) -> tuple[list[str], list[str]]:
+    """Compara as duas cópias pelos pares (tamanho, raiz). Devolve (problemas, avisos)."""
+    no_servidor = {(cp["tamanho"], cp["raiz"]) for cp in servidor}
+    na_testemunha = {(cp["tamanho"], cp["raiz"]) for cp in testemunha}
+    tamanhos_servidor = {n for n, _ in no_servidor}
+    tamanhos_testemunha = {n for n, _ in na_testemunha}
+    problemas, avisos = [], []
+    for n, _ in sorted(na_testemunha - no_servidor):
+        if n in tamanhos_servidor:
+            msg = f"checkpoint de {n} eventos com raiz diferente no servidor e na testemunha"
+        else:
+            msg = f"checkpoint de {n} eventos presente na testemunha e ausente no servidor"
+        if msg not in problemas:
+            problemas.append(msg)
+    for n, _ in sorted(no_servidor - na_testemunha):
+        if n not in tamanhos_testemunha:
+            avisos.append(f"checkpoint de {n} eventos ausente na testemunha")
+    return problemas, avisos
+
+
+def verificar_cadeia(eventos: list[dict], chave_servico_b64: str, checkpoints: list[dict] | None = None,
+                     testemunha: list[dict] | None = None) -> Relatorio:
     rel = Relatorio(eventos=len(eventos))
-    for problema in verificar_checkpoints(eventos, checkpoints or [], chave_servico_b64):
+    for problema in verificar_checkpoints(eventos, unir_fontes(checkpoints, testemunha), chave_servico_b64):
         if problema not in rel.problemas:   # checkpoints de mesmo tamanho repetiriam a mensagem
             rel.problemas.append(problema)
+    if testemunha is not None:
+        problemas, rel.avisos = comparar_testemunha(checkpoints or [], testemunha)
+        rel.problemas.extend(problemas)
     esperado, anterior, chaves, operacoes = 1, GENESE, {}, {}
     for ev in sorted(eventos, key=lambda e: e["seq"]):
         s = ev["seq"]
@@ -106,19 +145,27 @@ def main(argv=None):
     ap.add_argument("arquivo")
     ap.add_argument("--chave-servico", required=True, help="chave pública do serviço (base64)")
     ap.add_argument("--checkpoints", help="checkpoints assinados (JSON Lines), guardados fora do banco")
+    ap.add_argument("--testemunha",
+                    help="cópia dos checkpoints guardada pela testemunha (JSON Lines), obtida fora do serviço")
     ap.add_argument("--prova", help="prova de inclusão (JSON) a validar contra os checkpoints")
     a = ap.parse_args(argv)
     checkpoints = _jsonl(a.checkpoints) if a.checkpoints else []
-    rel = verificar_cadeia(_jsonl(a.arquivo), a.chave_servico, checkpoints)
-    extra = f" e {len(checkpoints)} checkpoints" if checkpoints else ""
+    testemunha = _jsonl(a.testemunha) if a.testemunha else None
+    rel = verificar_cadeia(_jsonl(a.arquivo), a.chave_servico, checkpoints, testemunha)
+    if testemunha is not None:
+        extra = f", {len(checkpoints)} checkpoints do servidor e {len(testemunha)} da testemunha"
+    else:
+        extra = f" e {len(checkpoints)} checkpoints" if checkpoints else ""
     print(f"{rel.eventos} eventos{extra} verificados: {'ÍNTEGRO' if rel.integro else 'PROBLEMAS ENCONTRADOS'}")
     for p in rel.problemas:
         print(" -", p)
+    for aviso in rel.avisos:
+        print(" aviso:", aviso)
     prova_ok = True
     if a.prova:
         with open(a.prova, encoding="utf-8") as f:
             prova = json.load(f)
-        prova_ok = verificar_prova(prova, checkpoints, a.chave_servico)
+        prova_ok = verificar_prova(prova, unir_fontes(checkpoints, testemunha), a.chave_servico)
         print(f"prova de inclusão do evento {prova['seq']}: {'VÁLIDA' if prova_ok else 'INVÁLIDA'}")
     sys.exit(0 if rel.integro and prova_ok else 1)
 

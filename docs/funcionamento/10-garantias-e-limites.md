@@ -11,7 +11,7 @@ Este documento junta os anteriores numa visão de segurança: o que o sistema ga
 | nenhuma operação é executada pela decisão de uma pessoa só | nível 1 sem exceção; nos níveis 2 e 3 o solicitante ocupa no máximo uma vaga; checagem `aprovacao_externa_ausente` na execução | documentos 3 e 4 |
 | cada aprovação está presa ao conteúdo, ao estado do ato, à política, ao gateway de destino e a um prazo | envelope assinado em Ed25519 | documento 5 |
 | a operação só é executada com todas as aprovações ainda válidas, reconferidas na mesma transação da escrita | `executar`, `_aprovacoes_vigentes`, `FOR UPDATE` | documento 4 |
-| todo evento é registrado, e a raiz da trilha é assinada e guardada fora do banco | `Ledger.anexar`, checkpoints de término, sob demanda e periódicos | documento 6 |
+| todo evento é registrado, e a raiz da trilha é assinada e guardada fora do banco, com uma cópia numa testemunha | `Ledger.anexar`, checkpoints de término, sob demanda e periódicos; `RepositorioComTestemunha` | documento 6 |
 | qualquer pessoa verifica a trilha, os checkpoints e as provas sem depender do serviço | `verificador.py` | documento 6 |
 | há uma visão para quem opera, uma para quem audita e uma visualização da cadeia | visões da API, `scripts/visualizar.py` | documentos 4 e 6 |
 | alterar o pedido depois de uma aprovação invalida as aprovações anteriores | `conteudo_alterado` zera as aprovações; o envelope assina o hash atual | documento 5 |
@@ -43,6 +43,7 @@ Este documento junta os anteriores numa visão de segurança: o que o sistema ga
 | Administrador do banco | apagar eventos | trigger | erro do banco |
 | Superusuário | desligar o trigger e editar, remover ou reordenar eventos | verificador (hash, encadeamento, lacuna, assinatura) | relatório do verificador |
 | Superusuário | apagar os últimos eventos | verificador com checkpoints (`truncamento`) | relatório do verificador |
+| Quem controla o servidor | apagar os últimos eventos e o arquivo de checkpoints do servidor | verificador com a cópia da testemunha (`truncamento` e `presente na testemunha e ausente no servidor`) | relatório do verificador |
 | Operador com escrita em `modelos/` | trocar o modelo | assinatura dos metadados e sha256 | modelo recusado, só o piso |
 | Insider que conhece a IA | evitar a elevação mexendo em horário e volume | não é barrado; o nível nunca cai abaixo do piso | o efeito é medido no documento 7, seção 7.7 |
 | Solicitante | manipular a finalidade ou a justificativa para baixar o nível | nem piso nem IA usam esses textos | efeito nulo por construção |
@@ -57,7 +58,7 @@ Este documento junta os anteriores numa visão de segurança: o que o sistema ga
 
 **Limites da implementação:**
 - **Janela de truncamento:** eventos depois do último checkpoint não estão protegidos contra truncamento. O checkpoint de término e o periódico reduzem a janela, mas não a zeram.
-- **Onde ficam os checkpoints:** na PoC, num volume da mesma máquina. Isso protege contra o superusuário do Postgres, não contra quem tem root no host **e** a chave do serviço: essa pessoa poderia reescrever o ledger e reemitir os checkpoints. Em produção, os checkpoints precisam ser publicados ou copiados para outro domínio de confiança (no Certificate Transparency, monitores independentes cumprem esse papel).
+- **Onde ficam os checkpoints:** no servidor e numa testemunha, que representa outro domínio de confiança. Na PoC, a testemunha é um volume da mesma máquina, então o root do host ainda apaga as duas cópias; em produção, ela ficaria em outro servidor ou organização, sem mudar o código. A testemunha só guarda cópias: quem tem a chave privada do serviço ainda pode reescrever o ledger e assinar checkpoints novos para as duas. Uma testemunha com chave própria, que confere e coassina cada checkpoint (como os monitores do Certificate Transparency), é o próximo passo.
 - **Chave do serviço em arquivo:** quem a obtém pode assinar eventos falsos. Sem HSM na PoC.
 - **Carimbo de tempo do próprio serviço:** `registrado_em` vem do relógio do serviço; uma TSA RFC 3161 ficou como extensão.
 - **Provas de consistência entre checkpoints** (RFC 6962) não foram implementadas: o verificador recalcula a árvore inteira.

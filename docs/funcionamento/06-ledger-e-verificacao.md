@@ -140,6 +140,20 @@ Para a banca: **quem detecta o truncamento é o checkpoint externo**. A árvore 
 
 Eventos gravados depois do último checkpoint ainda podem ser truncados sem detecção. O checkpoint de término e o periódico reduzem essa janela: ao fim de cada operação ela se fecha, e no máximo a cada intervalo os eventos de operações em andamento entram num checkpoint.
 
+### Testemunha
+
+O arquivo de checkpoints do servidor fica na mesma máquina que o banco. Quem controla o servidor pode apagar os últimos eventos **e** esse arquivo, e aí o truncamento passa sem ser notado. Por isso cada checkpoint também é gravado numa **testemunha**: um segundo diretório (`REF04_DIR_TESTEMUNHA`), que representa outro domínio de confiança. No Compose, é o volume `./testemunha`; em produção, seria outro servidor ou outra organização.
+
+`checkpoints.RepositorioComTestemunha` envolve os dois repositórios com a mesma interface do repositório simples:
+- grava cada checkpoint nos dois, com os mesmos bytes;
+- uma falha na testemunha vai para o log e não interrompe a operação;
+- uma falha no servidor é relançada, mas só depois de a testemunha receber a cópia;
+- a deduplicação e as leituras (`listar`, `ultimo`) usam só o servidor. **O serviço nunca lê a testemunha**, e a API não a expõe: o auditor obtém essa cópia direto da testemunha. Se o serviço servisse as duas cópias, um servidor comprometido poderia mentir nas duas.
+
+Sem `REF04_DIR_TESTEMUNHA` (ou com valor vazio), o serviço usa só o repositório do servidor. Se a testemunha apontar para o mesmo diretório do servidor, o serviço registra um aviso no log e sobe sem testemunha.
+
+**Limites.** Na PoC, as duas pastas ficam na mesma máquina, e o root do host apaga as duas. A testemunha só guarda cópias: quem tem a chave privada do serviço ainda pode assinar checkpoints falsos e gravá-los nos dois lugares. Uma testemunha com chave própria, que confere e coassina cada checkpoint, é o próximo passo.
+
 ## 6.9 Rotas públicas do ledger
 
 | Rota | Devolve |
@@ -153,10 +167,11 @@ A verificação pelo próprio serviço é uma conveniência. A verificação que
 
 ## 6.10 O verificador independente (`verificador.py`)
 
-Não depende do serviço nem do banco. Entra a exportação (eventos em JSON Lines), a chave pública do serviço e, opcionalmente, os checkpoints e uma prova.
+Não depende do serviço nem do banco. Entra a exportação (eventos em JSON Lines), a chave pública do serviço e, opcionalmente, os checkpoints do servidor, a cópia da testemunha e uma prova.
 
 ```bash
-ref04-verificador ledger.jsonl --chave-servico <base64> --checkpoints checkpoints.jsonl --prova prova.json
+ref04-verificador ledger.jsonl --chave-servico <base64> --checkpoints checkpoints.jsonl \
+  --testemunha testemunha/checkpoints.jsonl --prova prova.json
 ```
 
 `verificar_cadeia` confere, para cada evento em ordem de `seq`:
@@ -176,7 +191,17 @@ As checagens 6 e 7 conferem que o serviço respeitou a exceção que ele mesmo r
 3. raiz recalculada dos N primeiros eventos → `checkpoint divergente: a raiz recalculada não confere`;
 4. hash do N-ésimo evento → `checkpoint divergente: o último evento não confere`.
 
-`verificar_prova` aceita a prova se existir um checkpoint autêntico do mesmo tamanho cuja raiz a prova reconstrói.
+Com `--testemunha`, essas checagens rodam sobre os checkpoints das duas fontes juntos, e `comparar_testemunha` compara as cópias pelos pares (tamanho, raiz):
+
+| Situação | Tipo | Mensagem |
+|---|---|---|
+| checkpoint na testemunha e ausente no servidor | problema | `checkpoint de N eventos presente na testemunha e ausente no servidor` |
+| mesmo tamanho com raízes diferentes | problema | `checkpoint de N eventos com raiz diferente no servidor e na testemunha` |
+| checkpoint no servidor e ausente na testemunha | aviso | `checkpoint de N eventos ausente na testemunha` |
+
+O primeiro caso é o rastro de quem apagou ou reescreveu o arquivo do servidor. O último é só **aviso**, que não torna a verificação não íntegra: a testemunha pode ter ficado indisponível por um tempo sem que o ledger tenha sido adulterado, e a cópia do servidor continua válida. Os avisos aparecem na saída com o prefixo `aviso:`.
+
+`verificar_prova` aceita a prova se existir um checkpoint autêntico do mesmo tamanho cuja raiz a prova reconstrói, vindo de qualquer das duas fontes.
 
 O código de saída é 0 se tudo está íntegro e a prova (quando dada) é válida; 1 caso contrário.
 
@@ -188,10 +213,10 @@ Gera uma página HTML estática, autocontida e sem chamadas de rede, a partir de
 
 ```bash
 python scripts/visualizar.py --exportacao exportado/ledger_demo.json \
-  --checkpoints exportado/checkpoints_demo/checkpoints.jsonl --saida evidencias/cadeia.html --seq 48 --operacao <id>
+  --checkpoints exportado/testemunha_demo/checkpoints.jsonl --saida evidencias/cadeia.html --seq 48 --operacao <id>
 ```
 
-A página de exemplo em `evidencias/cadeia.html` foi gerada assim a partir da demo: o evento 48 é a execução da operação da cena de IA, e `<id>` é o id dessa operação.
+A página de exemplo em `evidencias/cadeia.html` foi gerada assim a partir da demo: o evento 48 é a execução da operação da cena de IA, e `<id>` é o id dessa operação. Os checkpoints vêm da cópia da testemunha, porque a última cena da demo apaga o arquivo do servidor; as duas cópias são idênticas.
 
 A página mostra:
 - resumo (eventos, checkpoints, resultado da verificação com os problemas encontrados);

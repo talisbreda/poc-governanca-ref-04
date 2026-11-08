@@ -50,8 +50,8 @@ def ref_alvo(matricula: str, chave_hmac: bytes) -> str:
 
 class Servico:
     def __init__(self, conn, chave_servico, executor, *, chave_hmac: bytes,
-                 repositorio_checkpoints: checkpoints.Repositorio | None = None, modelo_risco=None,
-                 audiencia="ref04-gateway", relogio=agora_utc):
+                 repositorio_checkpoints: checkpoints.Repositorio | checkpoints.RepositorioComTestemunha | None = None,
+                 modelo_risco=None, audiencia="ref04-gateway", relogio=agora_utc):
         self.conn = conn
         self.modelo_risco = modelo_risco
         self.repositorio_checkpoints = repositorio_checkpoints

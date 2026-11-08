@@ -33,7 +33,8 @@ PoC individual REF-04 (INE5448, UFSC, 2026-2): gateway de governança para opera
 - Execução atômica no registro local com reverificação de conteúdo, aprovações e alvo
 - Ledger com hash chain assinada pelo serviço; tentativas bloqueadas registradas
 - Estado da operação reconstruído a partir dos eventos
-- Verificador independente sobre ledger exportado (JSON Lines)
+- Verificador independente sobre ledger exportado (JSON Lines), com checkpoints do servidor e a cópia da testemunha (`--testemunha`), que aponta divergência entre as fontes
+- Checkpoints assinados da raiz de Merkle fora do banco (término, periódico e sob demanda), com cópia numa testemunha (`REF04_DIR_TESTEMUNHA`) que o serviço nunca lê
 - Visões operacional e de auditoria (JSON)
 - Executor plugável: `ExecutorLocal` (padrão) e `ExecutorApiRef` (extensão)
 - Carga de atos por snapshot ou API do REF (somente leitura)

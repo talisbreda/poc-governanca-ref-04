@@ -6,7 +6,7 @@ O REF autentica a **serventia**, não a pessoa: qualquer pessoa com o token da s
 
 1. **Identidade individual e quórum proporcional à criticidade.** Cada operação recebe um nível (1, 2 ou 3) e só é aplicada quando aprovadores com os papéis certos (oficial, substituto, corregedor) aprovam.
 2. **Vínculo criptográfico ao conteúdo exato.** Cada aprovação é uma assinatura Ed25519, feita na máquina do aprovador, sobre o hash do conteúdo da solicitação e o hash do estado do ato. Se qualquer coisa mudar depois, a aprovação deixa de valer.
-3. **Evidência verificável por terceiros.** Cada passo vira um evento num ledger encadeado e assinado; a raiz de Merkle desse ledger é assinada e guardada fora do banco; qualquer pessoa pode baixar o ledger e verificá-lo sem confiar no serviço.
+3. **Evidência verificável por terceiros.** Cada passo vira um evento num ledger encadeado e assinado; a raiz de Merkle desse ledger é assinada e guardada fora do banco, com uma cópia numa testemunha; qualquer pessoa pode baixar o ledger e verificá-lo sem confiar no serviço.
 
 Um classificador de risco calibrado pode **elevar** o nível de uma operação quando o contexto é suspeito, nunca reduzir.
 

@@ -10,11 +10,11 @@ aprovação ao conteúdo exato e mantém um ledger de evidências verificável d
 - Aprovação assinada em Ed25519 no lado do aprovador; envelope vinculado ao conteúdo e ao ato-alvo.
 - Cadastro governado de aprovadores por endossos assinados; bootstrap na implantação.
 - Execução atômica no registro local, reverificando conteúdo, aprovações e ato.
-- Ledger com hash chain, árvore de Merkle (RFC 6962), checkpoints assinados fora do banco e provas de inclusão; verificador independente que detecta truncamento.
+- Ledger com hash chain, árvore de Merkle (RFC 6962), checkpoints assinados fora do banco, com cópia numa testemunha (outro domínio de confiança), e provas de inclusão; verificador independente que detecta truncamento mesmo com o arquivo de checkpoints do servidor apagado.
 - Consultas autenticadas por serventia e papel; pseudônimo do ato com HMAC.
 - Classificador de risco calibrado integrado como nível final = max(piso, sugestão).
 - Página estática de auditoria da cadeia (`scripts/visualizar.py`), gerada só com a exportação pública.
-- 294 testes automatizados contra PostgreSQL real e catálogo de avaliação que liga cada ameaça a um teste.
+- 313 testes automatizados contra PostgreSQL real e catálogo de avaliação que liga cada ameaça a um teste.
 
 ## Componentes
 
@@ -43,13 +43,14 @@ Documentação interativa em http://localhost:8000/docs. Para o roteiro completo
 aprovações, cadastro governado, checkpoints e IA, ver [docs/guia-da-demo.md](docs/guia-da-demo.md).
 
 O serviço emite checkpoints periódicos a cada 300 segundos por padrão. Defina
-`REF04_INTERVALO_CHECKPOINT=0` para desligar a emissão por tempo.
+`REF04_INTERVALO_CHECKPOINT=0` para desligar a emissão por tempo. Cada checkpoint também vai para a testemunha
+(`REF04_DIR_TESTEMUNHA`, volume `./testemunha` no Compose); vazio desliga.
 
 ### Testes, demonstração, IA e métricas
 
 ```bash
 docker compose exec db createdb -U postgres ref04_test
-.venv/bin/python -m pytest -q                       # 294 testes
+.venv/bin/python -m pytest -q                       # 313 testes
 .venv/bin/python scripts/avaliacao.py               # catálogo de avaliação: evidencias/avaliacao_ep4.*
 .venv/bin/python scripts/preparar_modelo.py --n 10000 --seed 42   # modelo assinado, chaves e evidências da IA
 .venv/bin/python scripts/ria02.py --seed 42 --n 10000             # manipulação dos sinais: evidencias/ria02.*
@@ -72,7 +73,7 @@ curl -s localhost:8000/ledger/exportacao > exportacao.json
 jq -c '.eventos[]' exportacao.json > ledger.jsonl
 jq -c '.checkpoints[]' exportacao.json > checkpoints.jsonl
 ref04-verificador ledger.jsonl --chave-servico "$(jq -r .chave_publica_servico exportacao.json)" \
-  --checkpoints checkpoints.jsonl
+  --checkpoints checkpoints.jsonl --testemunha testemunha/checkpoints.jsonl   # cópia lida da testemunha
 python scripts/visualizar.py --exportacao exportacao.json --checkpoints checkpoints.jsonl \
   --saida cadeia.html --seq 5                        # página estática com a cadeia e a prova do evento 5
 ```

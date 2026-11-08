@@ -2,6 +2,7 @@
 import logging
 import os
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 import jwt
 from fastapi import Depends, FastAPI, Header, HTTPException
@@ -138,12 +139,27 @@ def _intervalo_checkpoint() -> int:
     return valor
 
 
+def repositorio_de_checkpoints(env=None):
+    """Repositório de checkpoints do servidor, com testemunha quando REF04_DIR_TESTEMUNHA está definida."""
+    env = os.environ if env is None else env
+    servidor = env.get("REF04_DIR_CHECKPOINTS") or "checkpoints"
+    testemunha = (env.get("REF04_DIR_TESTEMUNHA") or "").strip()
+    principal = checkpoints.Repositorio(servidor)
+    if not testemunha:
+        return principal
+    if Path(testemunha).resolve() == Path(servidor).resolve():
+        log.warning("REF04_DIR_TESTEMUNHA aponta para o mesmo diretório dos checkpoints (%s): "
+                    "o serviço sobe sem testemunha", servidor)
+        return principal
+    return checkpoints.RepositorioComTestemunha(principal, checkpoints.Repositorio(testemunha))
+
+
 def criar_app_env() -> FastAPI:
     """Fábrica usada pelo uvicorn: uvicorn ref04.api:criar_app_env --factory"""
     conn = db.conectar(os.environ["REF04_DSN"])
     chave = cripto.carregar_ou_criar(os.environ.get("REF04_CHAVE_SERVICO", "chaves/servico.key"))
     chave_hmac = cripto.carregar_ou_criar_segredo(os.environ.get("REF04_CHAVE_HMAC", "chaves/hmac.key"))
-    repositorio = checkpoints.Repositorio(os.environ.get("REF04_DIR_CHECKPOINTS", "checkpoints"))
+    repositorio = repositorio_de_checkpoints()
     caminho_modelo_pub = os.environ.get("REF04_CHAVE_MODELO", "chaves/modelo.pub")
     chave_modelo = (cripto.carregar_publica_b64(caminho_modelo_pub)
                     if os.path.exists(caminho_modelo_pub) else None)

@@ -128,6 +128,13 @@ insider_trunca 2
 curl -s $API/ledger/verificacao | jq -c .
 ```
 
+```bash
+insider_apaga_checkpoints
+exportar
+verificar_sem_testemunha
+verificar
+```
+
 ## Cena 9: classificador de risco
 
 ```bash

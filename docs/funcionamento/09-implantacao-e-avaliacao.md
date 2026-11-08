@@ -17,7 +17,7 @@ A API conecta ao banco como `ref04_app` (sem UPDATE nem DELETE em `eventos`); a 
 
 `criar_app_env` monta o serviço:
 - carrega (ou cria) a chave do serviço e a chave do HMAC;
-- prepara o repositório de checkpoints;
+- prepara o repositório de checkpoints, com a testemunha quando `REF04_DIR_TESTEMUNHA` está definida (`repositorio_de_checkpoints`);
 - tenta carregar o modelo com a chave pública do modelo (sem chave ou sem modelo válido, sobe só com o piso e registra um aviso);
 - se `REF04_INTERVALO_CHECKPOINT > 0`, cria um segundo `Servico`, com conexão própria, para o agendador de checkpoints, que é iniciado e parado junto com a aplicação.
 
@@ -34,6 +34,7 @@ Documentação interativa da API: `http://localhost:8000/docs`.
 | `REF04_CHAVE_SERVICO` | `chaves/servico.key` | chave Ed25519 do serviço (eventos e checkpoints) |
 | `REF04_CHAVE_HMAC` | `chaves/hmac.key` | segredo do pseudônimo `ref_alvo` |
 | `REF04_DIR_CHECKPOINTS` | `checkpoints` | diretório do `checkpoints.jsonl`, fora do banco |
+| `REF04_DIR_TESTEMUNHA` | vazio (no Compose, `testemunha`) | diretório da testemunha, que recebe uma cópia de cada checkpoint; vazio desliga |
 | `REF04_INTERVALO_CHECKPOINT` | `300` | segundos entre checkpoints periódicos; `0` desliga |
 | `REF04_MODELO` | `modelos` | diretório do modelo; no Compose, `REF04_MODELO_ATIVO=sem-modelo` desliga a IA |
 | `REF04_CHAVE_MODELO` | `chaves/modelo.pub` | chave pública que valida os metadados do modelo |
@@ -51,13 +52,14 @@ Documentação interativa da API: `http://localhost:8000/docs`.
 | `chaves_modelo/modelo.key` | chave privada do modelo | quem prepara o modelo; **fora do container** | não |
 | `chaves_aprovadores/*.key` ou equivalente | chave privada de cada aprovador | só o aprovador | não |
 | `modelos/modelo.joblib`, `metadados.json` | modelo e metadados assinados | o serviço | não |
-| `checkpoints/checkpoints.jsonl` | checkpoints assinados | o serviço escreve; deveria ser copiado para fora | não |
+| `checkpoints/checkpoints.jsonl` | checkpoints assinados | o serviço escreve e lê | não |
+| `testemunha/checkpoints.jsonl` | cópia dos checkpoints | o serviço só escreve; o auditor lê; em produção, em outro domínio de confiança | não |
 | `dados/solicitacoes_*.jsonl` | dataset sintético | reproduzível pela seed | não |
 | `.env` | segredos e configuração | operador | não |
 
 Todas as chaves privadas e segredos são gravados com permissão 600.
 
-Pastas criadas pelo container (`chaves/`, `checkpoints/`) pertencem ao root no host. Para gravar nelas a partir do host: `sudo chown -R $(id -u):$(id -g) chaves checkpoints`.
+Pastas criadas pelo container (`chaves/`, `checkpoints/`, `testemunha/`) pertencem ao root no host. Os arquivos podem ser lidos do host, mas, para gravar neles: `sudo chown -R $(id -u):$(id -g) chaves checkpoints testemunha`.
 
 ## 9.4 Preparando o modelo
 
@@ -81,7 +83,7 @@ Detalhes no documento 7, seção 7.5. O preparo é uma etapa explícita: nem a d
 | 6 | insider com acesso ao banco troca o valor aprovado: `conteudo_adulterado` |
 | 7 | cena adversarial: oficial tenta fechar sozinha uma operação de nível 2 |
 | 8 | cena de IA: às 22h, com volume e conflitos, uma OP-01 sobe para o nível 3 e exige corregedor |
-| 9 | integridade: checkpoint, exportação, DELETE bloqueado, truncamento por superusuário detectado |
+| 9 | integridade: checkpoint, exportação, DELETE bloqueado, truncamento por superusuário detectado; com o arquivo de checkpoints do servidor apagado, a testemunha ainda detecta |
 
 O modelo é ligado só na cena 8, para que as outras mostrem o piso de forma previsível. Sem modelo válido, a demo encerra com código 2 e a instrução de preparo; `--sem-modelo` pula a cena explicitamente e `--preparar` treina antes. A cena 9 grava `exportado/ledger_demo.json`, usado para gerar a página de visualização da cadeia.
 
@@ -89,7 +91,7 @@ O modelo é ligado só na cena 8, para que as outras mostrem o piso de forma pre
 python scripts/demo.py | tee evidencias/demo_ep4.txt
 ```
 
-**Ao vivo** (`scripts/ao_vivo.sh`, para zsh ou bash): atalhos sobre a API real em container (`reiniciar`, `criar`, `aprovar`, `executar`, `auditoria`, `endossar`, `insider_conteudo`, `insider_trunca`, `checkpoint`, `exportar`, `verificar`, `prova`, `ativar_ia`...). Roteiro em `docs/guia-da-demo.md` e colinha em `docs/comandos-da-demo.md`.
+**Ao vivo** (`scripts/ao_vivo.sh`, para zsh ou bash): atalhos sobre a API real em container (`reiniciar`, `criar`, `aprovar`, `executar`, `auditoria`, `endossar`, `insider_conteudo`, `insider_trunca`, `insider_apaga_checkpoints`, `checkpoint`, `exportar`, `verificar`, `verificar_sem_testemunha`, `prova`, `ativar_ia`...). Roteiro em `docs/guia-da-demo.md` e colinha em `docs/comandos-da-demo.md`.
 
 ## 9.6 Testes
 
@@ -98,7 +100,7 @@ docker compose exec db createdb -U postgres ref04_test
 .venv/bin/python -m pytest -q
 ```
 
-294 testes contra **Postgres real** (papéis, privilégios e triggers iguais aos da aplicação). O `conftest.py` monta um `Ambiente` com o serviço real, relógio controlável e aprovadores via bootstrap; os mocks ficam restritos à API externa (`httpx.MockTransport`).
+313 testes contra **Postgres real** (papéis, privilégios e triggers iguais aos da aplicação). O `conftest.py` monta um `Ambiente` com o serviço real, relógio controlável e aprovadores via bootstrap; os mocks ficam restritos à API externa (`httpx.MockTransport`).
 
 | Arquivo | Cobre |
 |---|---|
@@ -112,6 +114,7 @@ docker compose exec db createdb -U postgres ref04_test
 | `test_falhas.py` | falhas e robustez (catálogo F e R) |
 | `test_merkle.py` | árvore, provas, truncamento |
 | `test_checkpoints.py` | emissão, checkpoint periódico, repositório |
+| `test_testemunha.py` | cópia na testemunha, falhas de gravação, configuração, comparação das fontes no verificador |
 | `test_avaliacao.py` | runner da avaliação e leitura do catálogo |
 | `test_excecao.py` | exceção de quórum: regra, fluxos, defesas e checagens do verificador |
 | `test_ia.py` | gerador, treino, assinatura do modelo, integração, nível nunca abaixo do piso |
@@ -122,9 +125,9 @@ docker compose exec db createdb -U postgres ref04_test
 
 ## 9.7 Avaliação reproduzível
 
-`docs/metodologia-avaliacao.md` define o modelo de ameaça e um catálogo de **46 itens**:
-- 21 falhas (F-01 a F-21): adulteração do ledger, checkpoints, provas, concorrência, aprovador desativado, aprovação expirada, modelo ausente ou adulterado;
-- 22 ataques (A-01 a A-22): TOCTOU, alteração que muda os campos, replay, reutilização, autoaprovação, papel fora da vaga, assinatura forjada, servidor enganoso, privilégios, triggers, superusuário e abusos da exceção de quórum;
+`docs/metodologia-avaliacao.md` define o modelo de ameaça e um catálogo de **48 itens**:
+- 22 falhas (F-01 a F-22): adulteração do ledger, checkpoints, provas, concorrência, aprovador desativado, aprovação expirada, modelo ausente ou adulterado, testemunha indisponível;
+- 23 ataques (A-01 a A-23): TOCTOU, alteração que muda os campos, replay, reutilização, autoaprovação, papel fora da vaga, assinatura forjada, servidor enganoso, privilégios, triggers, superusuário (inclusive apagando os checkpoints do servidor) e abusos da exceção de quórum;
 - 3 riscos aceitos (R-01 conluio com quórum completo, R-02 mesma pessoa com dois cadastros, R-03 desativação direto no banco para ganhar a exceção de quórum).
 
 Cada item aponta o nodeid exato de um teste. O runner cruza o catálogo com o resultado real do pytest:
@@ -134,7 +137,7 @@ python scripts/avaliacao.py                       # roda a suíte
 python scripts/avaliacao.py --junit junit.xml     # ou lê um JUnit já gerado
 ```
 
-Ele grava `evidencias/avaliacao_ep4.{json,md}` e sai com 0 só se todo item estiver `passou` ou `risco_aceito`. Item com teste falho, pulado, não executado ou inexistente torna a avaliação incompleta. Resultado atual: 46 itens, 43 passaram, 3 riscos aceitos, `completo: true`.
+Ele grava `evidencias/avaliacao_ep4.{json,md}` e sai com 0 só se todo item estiver `passou` ou `risco_aceito`. Item com teste falho, pulado, não executado ou inexistente torna a avaliação incompleta. Resultado atual: 48 itens, 45 passaram, 3 riscos aceitos, `completo: true`.
 
 ## 9.8 Métricas de custo (`scripts/metricas.py`)
 
@@ -161,9 +164,9 @@ curl -s localhost:8000/ledger/exportacao > exportacao.json
 jq -c '.eventos[]'     exportacao.json > ledger.jsonl
 jq -c '.checkpoints[]' exportacao.json > checkpoints.jsonl
 ref04-verificador ledger.jsonl --chave-servico "$(jq -r .chave_publica_servico exportacao.json)" \
-  --checkpoints checkpoints.jsonl
+  --checkpoints checkpoints.jsonl --testemunha testemunha/checkpoints.jsonl
 ```
 
 Para uma prova de inclusão: `curl -s localhost:8000/ledger/provas/12 > prova.json` e acrescentar `--prova prova.json`.
 
-Num cenário real, o auditor guarda a chave pública do serviço e as cópias dos checkpoints **por conta própria**, em vez de recebê-las na mesma exportação que está verificando.
+A cópia da testemunha é lida direto do volume dela, nunca pela API: é o que permite detectar um truncamento mesmo quando o arquivo de checkpoints do servidor foi apagado. Num cenário real, o auditor também guarda a chave pública do serviço por conta própria, em vez de recebê-la na mesma exportação que está verificando.

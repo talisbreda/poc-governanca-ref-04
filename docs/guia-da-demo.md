@@ -69,7 +69,9 @@ Todas as operações são sobre o ato de nascimento `111111015520261000012000000
 | `reenviar OP [OUTRA_OP]` | reapresenta uma aprovação já gravada (replay) |
 | `novo_aprovador ID PAPEL`, `endossar ID ENDOSSANTE`, `cadastrar_aprovador ID E1 E2 E3` | cadastro governado |
 | `insider_conteudo OP VALOR`, `insider_trunca N` | adulterações feitas direto no banco, como superusuário |
-| `checkpoint`, `exportar`, `verificar [ARQ]`, `prova SEQ` | checkpoint sob demanda, exportação pública, verificador independente e prova de inclusão |
+| `insider_apaga_checkpoints` | quem controla o servidor apaga o arquivo de checkpoints do servidor (a testemunha fica) |
+| `checkpoint`, `exportar`, `verificar [ARQ]`, `prova SEQ` | checkpoint sob demanda, exportação pública, verificador independente (com a cópia da testemunha, lida direto de `testemunha/`) e prova de inclusão |
+| `verificar_sem_testemunha [ARQ]` | o mesmo verificador só com os checkpoints do servidor, para comparar |
 | `visualizar [SEQ [OP]]` | página estática da cadeia (`exportado/cadeia.html`) a partir da última exportação, com a prova do evento SEQ e o destaque da operação OP |
 | `demo_automatica [--sem-modelo]` | roda `scripts/demo.py` no host, num banco separado |
 | `visualizar_demo [SEQ [OP]]` | a mesma página, a partir da exportação da demo automática (`exportado/cadeia_demo.html`) |
@@ -94,7 +96,7 @@ Nove cenários em sequência, num banco próprio (`ref04_demo`); a saída é a d
 6. **Insider no banco:** valor aprovado trocado direto no banco; a execução detecta.
 7. **Insider tenta fechar sozinho um nível 2:** a Ana pede a retificação do nome. Como ela é a única oficial, a exceção de quórum reserva para ela a vaga de oficial, e a aprovação dela é aceita ali. A segunda aprovação dela é barrada (`aprovador_repetido`), e a execução fica bloqueada enquanto falta o substituto. "Mesmo na serventia de duas pessoas, ninguém executa sozinho."
 8. **IA:** o classificador eleva uma OP-01 para o nível 3, com a explicação dos fatores.
-9. **Ledger:** checkpoint sob demanda; um superusuário apaga os últimos eventos e a verificação aponta o truncamento.
+9. **Ledger:** checkpoint sob demanda; um superusuário apaga os últimos eventos e a verificação aponta o truncamento. Em seguida ele apaga também o arquivo de checkpoints do servidor: a verificação só com o servidor passa como íntegra, e a cópia da testemunha ainda revela o truncamento.
 
 ---
 
@@ -215,11 +217,15 @@ verificar exportado/truncado.jsonl
 ref04-verificador exportado/truncado.jsonl --chave-servico "$CHAVE_SERVICO"
 insider_trunca 2
 curl -s $API/ledger/verificacao | jq -c .
+insider_apaga_checkpoints
+exportar
+verificar_sem_testemunha
+verificar
 ```
 
-**O que aparece, na ordem:** íntegro; `permission denied` e o bloqueio do trigger; checkpoint com tamanho e raiz; exportação; a página da cadeia no navegador, com os eventos, os checkpoints, a raiz de Merkle e a prova do evento 5, tudo verificado só com o arquivo exportado; `ÍNTEGRO`; prova com poucos hashes e `VÁLIDA`; edição apontada; **truncamento detectado com os checkpoints**; o mesmo arquivo truncado **passa como íntegro sem os checkpoints**; superusuário apaga eventos no banco e a própria API aponta o truncamento.
+**O que aparece, na ordem:** íntegro; `permission denied` e o bloqueio do trigger; checkpoint com tamanho e raiz; exportação; a página da cadeia no navegador, com os eventos, os checkpoints, a raiz de Merkle e a prova do evento 5, tudo verificado só com o arquivo exportado; `ÍNTEGRO`; prova com poucos hashes e `VÁLIDA`; edição apontada; **truncamento detectado com os checkpoints**; o mesmo arquivo truncado **passa como íntegro sem os checkpoints**; superusuário apaga eventos no banco e a própria API aponta o truncamento; depois de apagar também o arquivo de checkpoints do servidor, a verificação sem a testemunha passa como `ÍNTEGRO`, e com a testemunha aparecem o truncamento e os checkpoints `presente na testemunha e ausente no servidor`.
 
-**O que falar:** "Privilégio e trigger não seguram um superusuário; a garantia é criptográfica. O checkpoint é a raiz de Merkle assinada e guardada fora do banco: com ele, apagar o final do ledger deixa de passar despercebido. A prova de inclusão confirma um evento com poucas centenas de bytes, sem baixar o ledger. **Limite honesto:** eventos posteriores ao último checkpoint ficam descobertos; por isso o checkpoint sob demanda antes de auditar, e checkpoints periódicos como próximo passo."
+**O que falar:** "Privilégio e trigger não seguram um superusuário; a garantia é criptográfica. O checkpoint é a raiz de Merkle assinada e guardada fora do banco: com ele, apagar o final do ledger deixa de passar despercebido. A prova de inclusão confirma um evento com poucas centenas de bytes, sem baixar o ledger. E se quem ataca controla o servidor inteiro e apaga também os checkpoints? Por isso cada checkpoint tem uma cópia na testemunha, que fica em outro domínio de confiança e o serviço nem lê. **Limites honestos:** eventos posteriores ao último checkpoint ficam descobertos por até 300 segundos; na PoC a testemunha está na mesma máquina; e quem tem a chave do serviço ainda forja checkpoints."
 
 ### Cena 9: classificador de risco
 
@@ -282,5 +288,6 @@ aprovar $OP_X bruno
 | `demo_automatica` encerra com "Modelo de risco ausente ou inválido" | rode `preparar_modelo`, ou `demo_automatica --sem-modelo` para pular só a cena da IA |
 | `preparar_modelo` diz que `chaves/` pertence a outro usuário | a pasta foi criada pelo container: `sudo chown -R $USER chaves` |
 | `verificar` acusa truncamento logo depois de `reiniciar` | checkpoints de um ensaio antigo; a versão atual de `reiniciar` os apaga. Recarregue os atalhos (`source scripts/ao_vivo.sh`) e rode `reiniciar` |
+| `verificar` mostra `aviso: checkpoint de N eventos ausente na testemunha` | a testemunha estava indisponível ou foi ligada depois desses checkpoints; não é adulteração, e a verificação continua íntegra |
 | testes falham com "connection refused" ou erros em massa | `reiniciar` apaga o banco de testes: `docker compose exec db createdb -U postgres ref04_test` |
 | qualquer falha ao vivo | plano B: `demo_automatica` |
