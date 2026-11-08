@@ -98,7 +98,7 @@ docker compose exec db createdb -U postgres ref04_test
 .venv/bin/python -m pytest -q
 ```
 
-263 testes contra **Postgres real** (papéis, privilégios e triggers iguais aos da aplicação). O `conftest.py` monta um `Ambiente` com o serviço real, relógio controlável e aprovadores via bootstrap; os mocks ficam restritos à API externa (`httpx.MockTransport`).
+294 testes contra **Postgres real** (papéis, privilégios e triggers iguais aos da aplicação). O `conftest.py` monta um `Ambiente` com o serviço real, relógio controlável e aprovadores via bootstrap; os mocks ficam restritos à API externa (`httpx.MockTransport`).
 
 | Arquivo | Cobre |
 |---|---|
@@ -113,6 +113,7 @@ docker compose exec db createdb -U postgres ref04_test
 | `test_merkle.py` | árvore, provas, truncamento |
 | `test_checkpoints.py` | emissão, checkpoint periódico, repositório |
 | `test_avaliacao.py` | runner da avaliação e leitura do catálogo |
+| `test_excecao.py` | exceção de quórum: regra, fluxos, defesas e checagens do verificador |
 | `test_ia.py` | gerador, treino, assinatura do modelo, integração, nível nunca abaixo do piso |
 | `test_ria02.py` | cenários de manipulação |
 | `test_visualizar.py` | página da cadeia e lista de permissão |
@@ -121,10 +122,10 @@ docker compose exec db createdb -U postgres ref04_test
 
 ## 9.7 Avaliação reproduzível
 
-`docs/metodologia-avaliacao.md` define o modelo de ameaça e um catálogo de **38 itens**:
+`docs/metodologia-avaliacao.md` define o modelo de ameaça e um catálogo de **46 itens**:
 - 21 falhas (F-01 a F-21): adulteração do ledger, checkpoints, provas, concorrência, aprovador desativado, aprovação expirada, modelo ausente ou adulterado;
-- 15 ataques (A-01 a A-15): TOCTOU, alteração que muda os campos, replay, reutilização, autoaprovação, papel fora da vaga, assinatura forjada, servidor enganoso, privilégios, triggers e superusuário;
-- 2 riscos aceitos (R-01 conluio com quórum completo, R-02 mesma pessoa com dois cadastros).
+- 22 ataques (A-01 a A-22): TOCTOU, alteração que muda os campos, replay, reutilização, autoaprovação, papel fora da vaga, assinatura forjada, servidor enganoso, privilégios, triggers, superusuário e abusos da exceção de quórum;
+- 3 riscos aceitos (R-01 conluio com quórum completo, R-02 mesma pessoa com dois cadastros, R-03 desativação direto no banco para ganhar a exceção de quórum).
 
 Cada item aponta o nodeid exato de um teste. O runner cruza o catálogo com o resultado real do pytest:
 
@@ -133,7 +134,7 @@ python scripts/avaliacao.py                       # roda a suíte
 python scripts/avaliacao.py --junit junit.xml     # ou lê um JUnit já gerado
 ```
 
-Ele grava `evidencias/avaliacao_ep4.{json,md}` e sai com 0 só se todo item estiver `passou` ou `risco_aceito`. Item com teste falho, pulado, não executado ou inexistente torna a avaliação incompleta. Resultado da EP4: 38 itens, 36 passaram, 2 riscos aceitos, `completo: true`.
+Ele grava `evidencias/avaliacao_ep4.{json,md}` e sai com 0 só se todo item estiver `passou` ou `risco_aceito`. Item com teste falho, pulado, não executado ou inexistente torna a avaliação incompleta. Resultado atual: 46 itens, 43 passaram, 3 riscos aceitos, `completo: true`.
 
 ## 9.8 Métricas de custo (`scripts/metricas.py`)
 

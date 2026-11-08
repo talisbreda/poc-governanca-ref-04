@@ -187,8 +187,11 @@ O código de saída é 0 se tudo está íntegro e a prova (quando dada) é váli
 Gera uma página HTML estática, autocontida e sem chamadas de rede, a partir de uma exportação:
 
 ```bash
-python scripts/visualizar.py --exportacao exportado/ledger_demo.json --saida evidencias/cadeia.html --seq 47 --operacao <id>
+python scripts/visualizar.py --exportacao exportado/ledger_demo.json \
+  --checkpoints exportado/checkpoints_demo/checkpoints.jsonl --saida evidencias/cadeia.html --seq 48 --operacao <id>
 ```
+
+A página de exemplo em `evidencias/cadeia.html` foi gerada assim a partir da demo: o evento 48 é a execução da operação da cena de IA, e `<id>` é o id dessa operação.
 
 A página mostra:
 - resumo (eventos, checkpoints, resultado da verificação com os problemas encontrados);

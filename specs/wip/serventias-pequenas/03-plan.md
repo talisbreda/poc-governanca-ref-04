@@ -111,13 +111,14 @@
 
 ### Evidências
 
-- [ ] TASK-13: Rodar a suíte completa e gerar de novo as evidências afetadas
+- [x] TASK-13: Rodar a suíte completa e gerar de novo as evidências afetadas
   - Spec ref: AC-13
   - Done quando:
     - `evidencias/testes_ep4.txt` e `evidencias/avaliacao_ep4.{json,md}` foram regenerados, com todos os itens `passou` ou `risco_aceito`;
     - `evidencias/demo_ep4.txt` foi regenerado com o modelo oficial;
     - `evidencias/cadeia.html` foi regenerado a partir da nova exportação da demo, com a prova do evento de execução da operação da cena de IA;
     - as contagens citadas em `docs/funcionamento/09-implantacao-e-avaliacao.md` foram atualizadas.
+  - Nota: regeradas em 08/11. Suíte com 294 testes; avaliação com 46 itens (43 passaram, 3 riscos aceitos); demo com o modelo `f625f69cf2ea319c`, 48 eventos e 14 tentativas bloqueadas; `cadeia.html` com a prova válida do evento 48 (execução da operação da cena de IA) e checkpoints válidos. O comando da página foi atualizado no documento 6. As evidências ficam fora do commit desta seção e entram no commit final da EP4, como previsto
 
 ## Ordem sugerida de implementação
 1. TASK-01

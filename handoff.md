@@ -508,10 +508,16 @@ Análise crítica do artigo DLBAC, "Toward Deep Learning Based Access Control" (
 - Suíte: 294 testes. Catálogo de avaliação: 46 itens (43 passaram, 3 riscos aceitos).
 
 ### Não commitado (de propósito)
-- Evidências em `evidencias/`: elas são regeradas na última tarefa da exceção (TASK-13 de `specs/wip/serventias-pequenas/03-plan.md`) e entram no commit final da EP4.
+- Evidências em `evidencias/`, já regeradas em 08/11 depois da exceção:
+  - `testes_ep4.txt`, com 294 testes;
+  - `avaliacao_ep4.*`, com 46 itens;
+  - `demo_ep4.txt`, com o modelo, 48 eventos e 14 tentativas bloqueadas;
+  - `cadeia.html`, com a prova do evento 48, que é a execução da operação da cena de IA.
+
+  Elas entram no commit final da EP4.
 
 ### Próximos passos
-1. TASK-13 da exceção: regerar `testes_ep4.txt`, `avaliacao_ep4.*`, `demo_ep4.txt` (com o modelo) e `cadeia.html` (a prova aponta para o evento de execução da operação da cena de IA, cujo número muda); atualizar as contagens em `docs/funcionamento/09-implantacao-e-avaliacao.md`.
+1. Todas as tarefas da exceção estão feitas (`specs/wip/serventias-pequenas/03-plan.md`); falta o `/bry-finish` dela.
 2. EP4, TASK-40: `ao_vivo.sh`, guia, colinha e README com o preparo do modelo e a visualização. A lista da demo automática no guia já foi atualizada.
 3. EP4, TASK-45 a TASK-48: relatório (incluindo a exceção de quórum como decisão provisória e seus riscos), PDF, revisão final e commit das evidências e do relatório.
 
