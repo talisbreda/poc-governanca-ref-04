@@ -4,7 +4,7 @@
 
 O REF autentica a **serventia**, não a pessoa: qualquer pessoa com o token da serventia faz sozinha uma retificação ou um cancelamento. O gateway REF-04 fica **na frente das escritas sensíveis** e acrescenta três coisas que o REF não tem:
 
-1. **Identidade individual e quórum proporcional à criticidade.** Cada operação recebe um nível (1, 2 ou 3) e só é aplicada quando aprovadores com os papéis certos (oficial, substituto, corregedor) aprovam.
+1. **Identidade individual e quórum proporcional à criticidade.** Cada operação recebe um nível (1, 2 ou 3) e só é aplicada quando aprovadores com os papéis certos (oficial, substituto, registrador externo) aprovam.
 2. **Vínculo criptográfico ao conteúdo exato.** Cada aprovação é uma assinatura Ed25519, feita na máquina do aprovador, sobre o hash do conteúdo da solicitação e o hash do estado do ato. Se qualquer coisa mudar depois, a aprovação deixa de valer.
 3. **Evidência verificável por terceiros.** Cada passo vira um evento num ledger encadeado e assinado; a raiz de Merkle desse ledger é assinada e guardada fora do banco, com uma cópia numa testemunha; qualquer pessoa pode baixar o ledger e verificá-lo sem confiar no serviço.
 
@@ -17,11 +17,11 @@ Um classificador de risco calibrado pode **elevar** o nível de uma operação q
 | Escrevente | pede operações (solicitante); não aprova | JWT com `papel=escrevente` e `serventia` |
 | Oficial | pede ou aprova; emite checkpoint sob demanda; lê a auditoria | JWT com `papel=oficial`; chave Ed25519 própria para assinar |
 | Substituto | pede ou aprova | JWT com `papel=substituto`; chave Ed25519 própria |
-| Corregedor | aprova só as operações mais críticas (nível 3); lê operações de qualquer serventia; lê a auditoria | JWT com `papel=corregedor`, **sem** `serventia`; chave Ed25519 própria |
+| Registrador externo | aprova só as operações mais críticas (nível 3); lê operações de qualquer serventia; lê a auditoria | JWT com `papel=registrador_externo`, **sem** `serventia`; chave Ed25519 própria |
 | Auditor externo | verifica o ledger | nenhuma credencial: a exportação é pública |
 | Operador da implantação | sobe o serviço, faz o bootstrap, prepara o modelo | acesso ao host |
 
-O corregedor é um **controle proposto** pela PoC (fora da hierarquia da serventia), mais forte que o mínimo legal. A justificativa está no documento 0, seção 0.5.
+O registrador externo é um **controle proposto** pela PoC (fora da hierarquia da serventia), mais forte que o mínimo legal. A justificativa está no documento 0, seção 0.5.
 
 ## 1.3 Componentes
 

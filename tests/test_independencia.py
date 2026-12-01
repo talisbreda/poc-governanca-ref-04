@@ -48,23 +48,23 @@ def test_deve_exigir_oficial_e_substituto_quando_o_nivel_e_2(amb):
     assert oficial.json()["estado"] == "aprovada"
 
 
-def test_deve_exigir_o_corregedor_quando_o_nivel_e_3(amb):
+def test_deve_exigir_o_registrador_externo_quando_o_nivel_e_3(amb):
     id_op = _nivel_3(amb)
 
     amb.decidir(id_op, "ana")
-    sem_corregedor = amb.decidir(id_op, "bruno")
+    sem_registrador_externo = amb.decidir(id_op, "bruno")
     tentativa = amb.executar(id_op)
-    com_corregedor = amb.decidir(id_op, "rui")
+    com_registrador_externo = amb.decidir(id_op, "rui")
 
-    assert sem_corregedor.json()["estado"] == "em_aprovacao" and sem_corregedor.json()["quorum_exigido"] == 3
-    assert sem_corregedor.json()["vagas_pendentes"] == ["corregedor"]
-    assert tentativa.status_code == 409 and tentativa.json()["bloqueado"] == "corregedor_exigido"
-    assert com_corregedor.json()["estado"] == "aprovada"
+    assert sem_registrador_externo.json()["estado"] == "em_aprovacao" and sem_registrador_externo.json()["quorum_exigido"] == 3
+    assert sem_registrador_externo.json()["vagas_pendentes"] == ["registrador_externo"]
+    assert tentativa.status_code == 409 and tentativa.json()["bloqueado"] == "registrador_externo_exigido"
+    assert com_registrador_externo.json()["estado"] == "aprovada"
     assert amb.executar(id_op).json()["estado"] == "executada"
 
 
 @pytest.mark.parametrize("criar", [_nivel_1, _nivel_2])
-def test_deve_bloquear_o_corregedor_quando_o_nivel_e_1_ou_2(amb, criar):
+def test_deve_bloquear_o_registrador_externo_quando_o_nivel_e_1_ou_2(amb, criar):
     id_op = criar(amb)
 
     r = amb.decidir(id_op, "rui")
@@ -72,7 +72,7 @@ def test_deve_bloquear_o_corregedor_quando_o_nivel_e_1_ou_2(amb, criar):
     assert r.json()["bloqueado"] == "papel_inadequado"
 
 
-def test_nao_deve_permitir_veto_do_corregedor_quando_o_nivel_e_2(amb):
+def test_nao_deve_permitir_veto_do_registrador_externo_quando_o_nivel_e_2(amb):
     id_op = _nivel_2(amb)
 
     r = amb.decidir(id_op, "rui", decisao="recusa")
@@ -104,20 +104,20 @@ def test_deve_registrar_a_vaga_ocupada_quando_a_aprovacao_e_aceita(amb):
     assert vagas == {"ana": 0, "bruno": 1, "rui": 2}
 
 
-def test_deve_manter_estado_invalido_quando_falta_mais_que_o_corregedor(amb):
+def test_deve_manter_estado_invalido_quando_falta_mais_que_o_registrador_externo(amb):
     id_op = _nivel_3(amb)
     visao = amb.decidir(id_op, "ana").json()
 
     r = amb.executar(id_op)
 
-    assert visao["vagas_pendentes"] == ["substituto", "corregedor"]
+    assert visao["vagas_pendentes"] == ["substituto", "registrador_externo"]
     assert r.json()["bloqueado"] == "estado_invalido:em_aprovacao"
 
 
 @pytest.mark.parametrize("criar, pendentes", [
     (_nivel_1, ["oficial ou substituto"]),
     (_nivel_2, ["oficial", "substituto"]),
-    (_nivel_3, ["oficial", "substituto", "corregedor"]),
+    (_nivel_3, ["oficial", "substituto", "registrador_externo"]),
 ])
 def test_deve_listar_as_vagas_pendentes_quando_a_operacao_e_criada(amb, criar, pendentes):
     id_op = criar(amb)
@@ -169,7 +169,7 @@ def test_deve_bloquear_e_registrar_quando_a_alteracao_vem_de_outra_serventia(amb
 def test_deve_registrar_quando_o_papel_nao_pode_solicitar(amb):
     corpo = {"tipo_operacao": "cancelamento", "matricula": NASC_1, "finalidade": "x", "justificativa": "y"}
 
-    r = amb.http.post("/operacoes", json=corpo, headers=amb.token("rui", "corregedor"))
+    r = amb.http.post("/operacoes", json=corpo, headers=amb.token("rui", "registrador_externo"))
 
     assert r.json()["bloqueado"] == "papel_nao_pode_solicitar"
     assert _bloqueios(amb) == [("papel_nao_pode_solicitar", "rui")]
@@ -181,10 +181,10 @@ def test_deve_exigir_tres_aprovacoes_e_cancelar_o_ato_quando_a_operacao_e_cancel
 
     for aprovador in ("ana", "bruno"):
         amb.decidir(id_op, aprovador)
-    sem_corregedor = amb.executar(id_op)
+    sem_registrador_externo = amb.executar(id_op)
     amb.decidir(id_op, "rui")
     executada = amb.executar(id_op).json()
 
     assert (op["codigo_operacao"], op["nivel_final"], op["quorum_exigido"]) == ("OP-04", 3, 3)
-    assert sem_corregedor.json()["bloqueado"] == "corregedor_exigido"
+    assert sem_registrador_externo.json()["bloqueado"] == "registrador_externo_exigido"
     assert executada["estado"] == "executada" and executada["alvo"]["status"] == "cancelado"

@@ -1,9 +1,9 @@
 {
-  "gerado_em": "2026-11-08T22:07:51+00:00",
-  "commit": "d8d7430",
+  "gerado_em": "2026-12-01T21:04:47+00:00",
+  "commit": "8f021a6",
   "suite": {
-    "total": 313,
-    "passou": 313,
+    "total": 330,
+    "passou": 330,
     "falhou": 0,
     "pulado": 0
   },
@@ -151,9 +151,9 @@
     {
       "id": "F-15",
       "categoria": "Falha",
-      "ameaca": "Operação de nível 3 sem corregedor",
-      "controle": "Execução bloqueada com `corregedor_exigido`",
-      "teste": "tests/test_falhas.py::test_deve_bloquear_execucao_de_nivel_3_sem_corregedor",
+      "ameaca": "Operação de nível 3 sem registrador externo",
+      "controle": "Execução bloqueada com `registrador_externo_exigido`",
+      "teste": "tests/test_falhas.py::test_deve_bloquear_execucao_de_nivel_3_sem_registrador_externo",
       "resultado_esperado": "passou",
       "resultado": "passou",
       "risco_residual": "A independência é verificada por papel e serventia, não por vínculo pessoal"

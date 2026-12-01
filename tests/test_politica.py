@@ -58,20 +58,20 @@ def test_deve_exigir_composicao_crescente_quando_o_nivel_sobe():
 
     assert papeis == [[["oficial", "substituto"]],
                       [["oficial"], ["substituto"]],
-                      [["oficial"], ["substituto"], ["corregedor"]]]
+                      [["oficial"], ["substituto"], ["registrador_externo"]]]
 
 
 def test_deve_ocupar_a_vaga_compativel_quando_o_aprovador_e_da_titular():
     vagas = vagas_do_nivel(3)
 
     indices = [preencher_vaga(vagas, set(), p, s, TITULAR)
-               for p, s in [("oficial", TITULAR), ("substituto", TITULAR), ("corregedor", "corregedoria")]]
+               for p, s in [("oficial", TITULAR), ("substituto", TITULAR), ("registrador_externo", "externa")]]
 
     assert indices == [0, 1, 2]
 
 
 @pytest.mark.parametrize("nivel, ocupadas, papel, serventia, motivo", [
-    (2, set(), "corregedor", "corregedoria", "papel_inadequado"),
+    (2, set(), "registrador_externo", "externa", "papel_inadequado"),
     (1, set(), "escrevente", TITULAR, "papel_inadequado"),
     (2, set(), "oficial", "serventia-b", "serventia_nao_titular"),
     (2, {1}, "substituto", TITULAR, "papel_ja_representado"),

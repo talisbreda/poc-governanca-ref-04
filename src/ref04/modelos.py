@@ -52,7 +52,7 @@ class DecisaoEntrada(BaseModel):
 class AprovadorEntrada(BaseModel):
     id: str
     nome: str
-    papel: Literal["oficial", "substituto", "escrevente", "corregedor"]
+    papel: Literal["oficial", "substituto", "escrevente", "registrador_externo"]
     serventia: str
     chave_publica: str
 

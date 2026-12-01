@@ -20,7 +20,7 @@ log = logging.getLogger(__name__)
 
 def emitir_token(usuario: str, papel: str, segredo: str, serventia: str | None = None) -> str:
     """JWT de desenvolvimento (HS256). Em produção, viria do provedor de identidade.
-    O corregedor não pertence a uma serventia e recebe token sem a claim `serventia`."""
+    O registrador externo não pertence a uma serventia e recebe token sem a claim `serventia`."""
     claims = {"sub": usuario, "papel": papel}
     if serventia:
         claims["serventia"] = serventia
@@ -110,8 +110,8 @@ def criar_app(servico: Servico, segredo_jwt: str, agendador: AgendadorCheckpoint
 
     @app.post("/ledger/checkpoints", status_code=201)
     def emitir_checkpoint(u: dict = Depends(usuario)):
-        if u["papel"] not in ("oficial", "corregedor"):
-            raise HTTPException(403, "somente oficial ou corregedor emite checkpoint")
+        if u["papel"] not in ("oficial", "registrador_externo"):
+            raise HTTPException(403, "somente oficial ou registrador externo emite checkpoint")
         return servico.emitir_checkpoint()
 
     @app.get("/ledger/provas/{seq}")

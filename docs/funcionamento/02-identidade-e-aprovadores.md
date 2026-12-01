@@ -17,7 +17,7 @@ O token autentica a requisição; a assinatura autentica a **decisão**. Por iss
 |---|---|---|
 | `sub` | `carla` | id do usuário (`usuario["id"]`) |
 | `papel` | `escrevente` | o que ele pode fazer |
-| `serventia` | `6ebd7bfa-...` | a serventia dele; **ausente para o corregedor** |
+| `serventia` | `6ebd7bfa-...` | a serventia dele; **ausente para o registrador externo** |
 
 `usuario_do_token` decodifica e devolve `{id, papel, serventia}`. Token ausente ou inválido (assinatura errada, claim faltando) resulta em **401**.
 
@@ -25,7 +25,7 @@ O segredo vem de `REF04_JWT_SECRET`. Na PoC o token é emitido localmente (`ref0
 
 ## 2.2 Papéis e permissões
 
-`politica.PAPEIS_SOLICITANTES = {oficial, substituto, escrevente}` e `politica.PAPEIS_APROVADORES = {oficial, substituto, corregedor}`.
+`politica.PAPEIS_SOLICITANTES = {oficial, substituto, escrevente}` e `politica.PAPEIS_APROVADORES = {oficial, substituto, registrador externo}`.
 
 | Ação | Quem pode | Onde é checado |
 |---|---|---|
@@ -33,9 +33,9 @@ O segredo vem de `REF04_JWT_SECRET`. Na PoC o token é emitido localmente (`ref0
 | Alterar conteúdo | só o próprio solicitante, ainda da serventia titular | `_alterar_conteudo` |
 | Aprovar ou recusar | quem tiver chave cadastrada, estiver ativo e couber numa vaga livre; o solicitante só na exceção de quórum (documento 3, seção 3.8) | `_validar_envelope` |
 | Executar | qualquer usuário autenticado; a execução só depende do quórum | `executar` |
-| Ver a operação (`GET /operacoes/{id}`) | usuários da serventia titular, ou corregedor | `_autorizar_leitura` (403) |
-| Ver a auditoria | oficial da serventia titular, ou corregedor | `_autorizar_leitura(..., auditoria=True)` (403) |
-| Emitir checkpoint sob demanda | oficial ou corregedor | rota `POST /ledger/checkpoints` (403) |
+| Ver a operação (`GET /operacoes/{id}`) | usuários da serventia titular, ou registrador externo | `_autorizar_leitura` (403) |
+| Ver a auditoria | oficial da serventia titular, ou registrador externo | `_autorizar_leitura(..., auditoria=True)` (403) |
+| Emitir checkpoint sob demanda | oficial ou registrador externo | rota `POST /ledger/checkpoints` (403) |
 | Exportar o ledger, listar checkpoints, pedir prova, verificar | qualquer pessoa, sem token | rotas `/ledger/*` públicas |
 | Submeter cadastro de aprovador | qualquer usuário autenticado; quem autoriza são os endossos | `POST /aprovadores` |
 
@@ -49,7 +49,7 @@ Cada linha guarda `id`, `nome`, `papel`, `serventia`, `chave_publica` e `ativo`.
 
 Só aprovadores com `ativo = true` são considerados (`Servico._aprovador`). Desativar um aprovador tem efeito imediato inclusive sobre aprovações já dadas: na execução, uma aprovação de aprovador inativo não conta (ver documento 4).
 
-Corregedores usam `serventia = "corregedoria"`.
+Registradores externos usam `serventia = "externa"`.
 
 ## 2.4 Bootstrap: os primeiros aprovadores
 
@@ -68,14 +68,14 @@ Formato: `{"aprovadores": [{"id", "nome", "papel", "serventia", "chave_publica"}
 
 Consequências:
 - O bootstrap roda uma única vez: uma segunda implantação não duplica nem acrescenta ninguém.
-- Corregedores e novas serventias **só** entram por aqui. Depois do bootstrap, a única porta de entrada é o cadastro governado.
+- Registradores externos e novas serventias **só** entram por aqui. Depois do bootstrap, a única porta de entrada é o cadastro governado.
 - A chave pública de cada aprovador fica registrada no ledger. É dali que o verificador independente tira as chaves para conferir as assinaturas das decisões, sem depender do banco.
 
 No Compose, o bootstrap roda depois da migração quando `REF04_BOOTSTRAP` aponta para um arquivo. A demo ao vivo manda o JSON por stdin, porque a pasta `chaves/` do host pertence ao root.
 
 ## 2.5 Cadastro governado de aprovadores
 
-Numa versão anterior do protótipo, um oficial podia cadastrar sozinho um aprovador fictício (com uma chave que ele mesmo controlava) e fechar um quórum 2 aprovando duas vezes. A correção transformou o cadastro em operação crítica de **nível 3** (no catálogo, a OP-05): exige o oficial e um substituto da serventia do novo aprovador e um corregedor.
+Numa versão anterior do protótipo, um oficial podia cadastrar sozinho um aprovador fictício (com uma chave que ele mesmo controlava) e fechar um quórum 2 aprovando duas vezes. A correção transformou o cadastro em operação crítica de **nível 3** (no catálogo, a OP-05): exige o oficial e um substituto da serventia do novo aprovador e um registrador externo.
 
 ### O endosso
 
@@ -103,7 +103,7 @@ ref04-aprovador cadastrar-aprovador --dados eva.json --endossos endosso_ana.json
 
 Tudo numa transação, com o advisory lock do ledger:
 
-1. papel `corregedor` → `corregedor_somente_bootstrap`;
+1. papel `registrador_externo` → `registrador_externo_somente_bootstrap`;
 2. id já existente → `aprovador_existente`;
 3. calcula `hash_novo = hash_canonico(dados)` e as vagas do nível 3 (`vagas_do_nivel(3)`);
 4. para cada endosso, na ordem recebida:
@@ -117,7 +117,7 @@ Qualquer endosso inválido bloqueia o pedido inteiro. O bloqueio é registrado c
 
 ### Por que funciona contra o oficial mal-intencionado
 
-Para cadastrar alguém na serventia S, são necessários: o oficial de S, um substituto de S e um corregedor. O oficial sozinho preenche só uma vaga. Para fechar as três, ele precisa da cooperação de duas outras pessoas, uma delas fora da serventia.
+Para cadastrar alguém na serventia S, são necessários: o oficial de S, um substituto de S e um registrador externo. O oficial sozinho preenche só uma vaga. Para fechar as três, ele precisa da cooperação de duas outras pessoas, uma delas fora da serventia.
 
 ### Os nonces dos endossos
 

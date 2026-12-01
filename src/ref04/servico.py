@@ -179,8 +179,8 @@ class Servico:
         try:
             with self.conn.transaction():
                 self.conn.execute("SELECT pg_advisory_xact_lock(%s)", (4004,))
-                if novo.papel == "corregedor":
-                    raise Bloqueio("corregedor_somente_bootstrap")
+                if novo.papel == "registrador_externo":
+                    raise Bloqueio("registrador_externo_somente_bootstrap")
                 if self.conn.execute("SELECT 1 FROM aprovadores WHERE id = %s", (novo.id,)).fetchone():
                     raise Bloqueio("aprovador_existente", novo.id)
                 hash_novo = hash_canonico(novo.model_dump())
@@ -433,8 +433,8 @@ class Servico:
                 op = self._operacao(id_op)
                 if op.state in NAO_TERMINAIS and self.relogio() > de_iso(op.prazo):
                     raise Bloqueio("operacao_expirada")
-                if op.state == "em_aprovacao" and op.vagas_pendentes() == ["corregedor"]:
-                    raise Bloqueio("corregedor_exigido", "nível 3: falta a aprovação do corregedor")
+                if op.state == "em_aprovacao" and op.vagas_pendentes() == ["registrador_externo"]:
+                    raise Bloqueio("registrador_externo_exigido", "nível 3: falta a aprovação do registrador externo")
                 if op.state != "aprovada":
                     raise Bloqueio(f"estado_invalido:{op.state}")
                 h = hash_canonico(conteudo)
@@ -463,9 +463,9 @@ class Servico:
     # ---------- visões ----------
     @staticmethod
     def _autorizar_leitura(op: Operacao, usuario: dict, auditoria: bool = False):
-        """Corregedor lê tudo. Na visão operacional, usuários da serventia titular; na auditoria, só o
+        """Registrador externo lê tudo. Na visão operacional, usuários da serventia titular; na auditoria, só o
         oficial da titular."""
-        if usuario["papel"] == "corregedor":
+        if usuario["papel"] == "registrador_externo":
             return
         if auditoria and usuario["papel"] != "oficial":
             raise Proibido()

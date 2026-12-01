@@ -1,4 +1,4 @@
-"""Papel corregedor e serventia no token (D2)."""
+"""Papel registrador externo e serventia no token (D2)."""
 import jwt
 import pytest
 
@@ -16,13 +16,13 @@ def test_deve_incluir_a_serventia_quando_o_token_e_emitido_com_serventia():
     assert usuario == {"id": "carla", "papel": "escrevente", "serventia": "serventia-a"}
 
 
-def test_deve_omitir_a_serventia_quando_o_token_e_do_corregedor():
-    token = emitir_token("rui", "corregedor", SEGREDO)
+def test_deve_omitir_a_serventia_quando_o_token_e_do_registrador_externo():
+    token = emitir_token("rui", "registrador_externo", SEGREDO)
 
     usuario = usuario_do_token(token, SEGREDO)
 
     assert "serventia" not in jwt.decode(token, SEGREDO, algorithms=["HS256"])
-    assert usuario == {"id": "rui", "papel": "corregedor", "serventia": None}
+    assert usuario == {"id": "rui", "papel": "registrador_externo", "serventia": None}
 
 
 def test_deve_rejeitar_o_token_quando_a_assinatura_nao_confere():
@@ -32,11 +32,11 @@ def test_deve_rejeitar_o_token_quando_a_assinatura_nao_confere():
         usuario_do_token(token, SEGREDO)
 
 
-def test_deve_aceitar_o_papel_corregedor_quando_o_aprovador_e_cadastrado():
-    entrada = AprovadorEntrada(id="rui", nome="Rui", papel="corregedor", serventia="corregedoria",
+def test_deve_aceitar_o_papel_registrador_externo_quando_o_aprovador_e_cadastrado():
+    entrada = AprovadorEntrada(id="rui", nome="Rui", papel="registrador_externo", serventia="externa",
                                chave_publica="x")
 
-    assert entrada.papel == "corregedor"
+    assert entrada.papel == "registrador_externo"
 
 
 def test_deve_rejeitar_papel_desconhecido_quando_o_aprovador_e_cadastrado():

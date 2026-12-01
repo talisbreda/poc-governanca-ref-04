@@ -35,12 +35,12 @@ def test_nao_deve_duplicar_nada_quando_o_bootstrap_e_aplicado_de_novo(amb):
 
 
 def test_deve_ler_o_formato_do_arquivo_quando_o_json_segue_o_exemplo():
-    texto = json.dumps({"aprovadores": [{"id": "rui", "nome": "Rui", "papel": "corregedor",
-                                         "serventia": "corregedoria", "chave_publica": "x"}]})
+    texto = json.dumps({"aprovadores": [{"id": "rui", "nome": "Rui", "papel": "registrador_externo",
+                                         "serventia": "externa", "chave_publica": "x"}]})
 
     aprovadores = ler(texto)
 
-    assert [(a.id, a.papel) for a in aprovadores] == [("rui", "corregedor")]
+    assert [(a.id, a.papel) for a in aprovadores] == [("rui", "registrador_externo")]
 
 
 def _dados(id_="eva", papel="substituto", serventia=SERVENTIA):
@@ -66,7 +66,7 @@ def _existe(amb, id_):
     return amb.conn.execute("SELECT 1 FROM aprovadores WHERE id = %s", (id_,)).fetchone() is not None
 
 
-def test_deve_cadastrar_quando_oficial_substituto_e_corregedor_endossam(amb):
+def test_deve_cadastrar_quando_oficial_substituto_e_registrador_externo_endossam(amb):
     dados = _dados()
 
     r = _cadastrar(amb, dados, [_endosso(amb, u, dados) for u in ("ana", "bruno", "rui")])
@@ -78,9 +78,9 @@ def test_deve_cadastrar_quando_oficial_substituto_e_corregedor_endossam(amb):
 
 
 @pytest.mark.parametrize("endossantes, faltam", [
-    (["ana"], "faltam: substituto, corregedor"),
-    ([], "faltam: oficial, substituto, corregedor"),
-    (["ana", "bruno"], "faltam: corregedor"),
+    (["ana"], "faltam: substituto, registrador_externo"),
+    ([], "faltam: oficial, substituto, registrador_externo"),
+    (["ana", "bruno"], "faltam: registrador_externo"),
 ])
 def test_deve_bloquear_e_registrar_quando_os_endossos_sao_insuficientes(amb, endossantes, faltam):
     dados = _dados()
@@ -144,12 +144,12 @@ def test_deve_bloquear_quando_um_endosso_e_invalido(amb, endossante, chave_de, m
     assert r.json()["bloqueado"] == motivo and not _existe(amb, "eva")
 
 
-def test_deve_bloquear_quando_o_cadastro_e_de_corregedor(amb):
-    dados = _dados("rita", papel="corregedor", serventia="corregedoria")
+def test_deve_bloquear_quando_o_cadastro_e_de_registrador_externo(amb):
+    dados = _dados("rita", papel="registrador_externo", serventia="externa")
 
     r = _cadastrar(amb, dados, [_endosso(amb, u, dados) for u in ("ana", "bruno", "rui")])
 
-    assert r.json()["bloqueado"] == "corregedor_somente_bootstrap" and not _existe(amb, "rita")
+    assert r.json()["bloqueado"] == "registrador_externo_somente_bootstrap" and not _existe(amb, "rita")
 
 
 def test_deve_bloquear_quando_o_aprovador_ja_existe(amb):

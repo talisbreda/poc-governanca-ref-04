@@ -15,7 +15,7 @@ import re
 
 VERSAO = "piso-v3"
 
-PAPEIS_APROVADORES = {"oficial", "substituto", "corregedor"}
+PAPEIS_APROVADORES = {"oficial", "substituto", "registrador_externo"}
 PAPEIS_SOLICITANTES = {"oficial", "substituto", "escrevente"}
 
 ATRIBUTOS_IDENTIDADE = {"nome", "nome_apos_casamento", "sexo", "data_nascimento", "cpf"}
@@ -81,7 +81,7 @@ def vagas_do_nivel(nivel: int) -> list[dict]:
         return [{"papeis": ["oficial", "substituto"], "titular": True}]
     vagas = [{"papeis": ["oficial"], "titular": True}, {"papeis": ["substituto"], "titular": True}]
     if nivel >= 3:
-        vagas.append({"papeis": ["corregedor"], "titular": False})
+        vagas.append({"papeis": ["registrador_externo"], "titular": False})
     return vagas
 
 

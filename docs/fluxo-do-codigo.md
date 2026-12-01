@@ -28,7 +28,7 @@ O gateway fica entre quem pede uma mudança num ato e o registro. Nada é aplica
 
 ## 0. Implantação: bootstrap ([bootstrap.py](../src/ref04/bootstrap.py))
 
-Os aprovadores iniciais (e a corregedoria) entram uma única vez, por um arquivo. Se a tabela já tiver aprovadores, nada acontece. Cada um gera um evento `aprovador_registrado` com origem `bootstrap`.
+Os aprovadores iniciais (e os registradores externos) entram uma única vez, por um arquivo. Se a tabela já tiver aprovadores, nada acontece. Cada um gera um evento `aprovador_registrado` com origem `bootstrap`.
 
 ## 1. Criar a operação ([servico.py](../src/ref04/servico.py), `_criar_operacao`)
 
@@ -36,7 +36,7 @@ Os aprovadores iniciais (e a corregedoria) entram uma única vez, por um arquivo
 2. O serviço monta o conteúdo e **ensaia** a operação numa cópia do ato ([registro.py](../src/ref04/registro.py)).
 3. **Catálogo** ([politica.py](../src/ref04/politica.py), `classificar`): cada campo é classificado pelo atributo exato (`registrado.nome` → identidade, `genitor[...]` → filiação). Resultado: código (OP-01 a OP-04), nível do piso e regras.
 4. **IA** ([ia/modelo.py](../src/ref04/ia/modelo.py)), se houver modelo: `sinais()` calcula hora local, volume do solicitante em 24 h, rejeições em 30 dias e conflitos das pessoas do ato; o modelo sugere um nível; **nível final = max(piso, sugestão)**.
-5. **Vagas** (`vagas_do_nivel`): nível 1 = oficial ou substituto; nível 2 = oficial e substituto; nível 3 = os dois mais o corregedor.
+5. **Vagas** (`vagas_do_nivel`): nível 1 = oficial ou substituto; nível 2 = oficial e substituto; nível 3 = os dois mais o registrador externo.
 6. **Exceção de quórum** (`excecao_do_solicitante`): se a operação é de nível 2 ou 3, quem pede é o oficial ou o substituto e ninguém mais da serventia está ativo com esse papel, o próprio solicitante ocupa a vaga do seu papel. As outras vagas continuam exigindo outras pessoas. No nível 1 não há exceção.
 7. Numa transação: conteúdo em `solicitacoes`; evento `operacao_criada` com `hash_solicitacao`, `hash_alvo`, `ref_alvo` (HMAC da matrícula), código, níveis, vagas, exceção (ou `null`), regras e a sugestão da IA (probabilidades como texto, porque o JSON canônico proíbe ponto flutuante).
 
@@ -65,11 +65,11 @@ Aceita: o envelope, a assinatura e o índice da vaga vão para o ledger. Recusad
 
 ## 4. Executar (`executar`)
 
-Numa única transação: trava e lê o conteúdo; confere estado e prazo (se só falta o corregedor, `corregedor_exigido`); **recalcula o hash do conteúdo armazenado**; reconfere cada aprovação agora (assinatura, prazo, aprovador ativo e ainda na vaga); exige ao menos uma aprovação de alguém diferente do solicitante (`aprovacao_externa_ausente`); confere o ato; aplica e grava `operacao_executada`. Depois do commit, **emite o checkpoint**.
+Numa única transação: trava e lê o conteúdo; confere estado e prazo (se só falta o registrador externo, `registrador_externo_exigido`); **recalcula o hash do conteúdo armazenado**; reconfere cada aprovação agora (assinatura, prazo, aprovador ativo e ainda na vaga); exige ao menos uma aprovação de alguém diferente do solicitante (`aprovacao_externa_ausente`); confere o ato; aplica e grava `operacao_executada`. Depois do commit, **emite o checkpoint**.
 
 ## 5. Cadastro governado de aprovador (`cadastrar_aprovador`)
 
-`POST /aprovadores` recebe os dados do novo aprovador e **endossos** gerados com `ref04-aprovador endossar`: cada endossante assina o hash dos dados exatos. O serviço valida cada endosso (endossante, assinatura, nonce, audiência, hash, janela) e exige que eles ocupem as vagas da OP-05: oficial e substituto da serventia do novo aprovador mais um corregedor. Corregedores só entram por bootstrap.
+`POST /aprovadores` recebe os dados do novo aprovador e **endossos** gerados com `ref04-aprovador endossar`: cada endossante assina o hash dos dados exatos. O serviço valida cada endosso (endossante, assinatura, nonce, audiência, hash, janela) e exige que eles ocupem as vagas da OP-05: oficial e substituto da serventia do novo aprovador mais um registrador externo. Registradores externos só entram por bootstrap.
 
 ## 6. O estado vem do ledger ([operacao.py](../src/ref04/operacao.py))
 
@@ -82,7 +82,7 @@ Não existe coluna "estado": a cada requisição, os eventos são reaplicados nu
 - **Checkpoints** ([checkpoints.py](../src/ref04/checkpoints.py)): tamanho, raiz, último evento e instante, assinados e gravados em `checkpoints.jsonl`, fora do banco, ao fim de cada operação e sob demanda.
 - **Três camadas:** privilégio (a aplicação só faz SELECT e INSERT), triggers e criptografia, a única que segura um superusuário.
 - **Verificador** ([verificador.py](../src/ref04/verificador.py)): com o ledger exportado, a chave pública e os checkpoints, detecta edição, remoção, reordenação e **truncamento**, e valida provas de inclusão. Também confere que o solicitante só decidiu quando havia exceção registrada, e só na vaga dela, e que nenhuma execução teve o solicitante como único aprovador.
-- **Acesso:** visão operacional para a serventia titular e o corregedor; auditoria para o oficial e o corregedor; exportação e verificação públicas (sem dados pessoais).
+- **Acesso:** visão operacional para a serventia titular e o registrador externo; auditoria para o oficial e o registrador externo; exportação e verificação públicas (sem dados pessoais).
 
 ## 8. O componente de IA ([ia/](../src/ref04/ia/))
 
@@ -94,7 +94,7 @@ Não existe coluna "estado": a cada requisição, os eventos são reaplicados nu
 ## Riscos residuais (para responder perguntas)
 
 1. **Janela de truncamento:** eventos após o último checkpoint não são cobertos; mitigação: checkpoint sob demanda antes de auditar, checkpoints periódicos (próximo passo).
-2. **Conluio** entre oficial, substituto e corregedor continua possível; o controle eleva o custo, não elimina.
+2. **Conluio** entre oficial, substituto e registrador externo continua possível; o controle eleva o custo, não elimina.
 3. **Mesma pessoa com dois cadastros** não é detectada.
 4. **Checkpoints no mesmo servidor** que o banco: em produção, publicar em outro domínio de confiança.
 5. **Carimbo de tempo** do próprio serviço (TSA RFC 3161 como extensão).

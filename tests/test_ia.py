@@ -196,13 +196,13 @@ def _ia_do_evento(amb, id_op):
     return amb.http.get(f"/operacoes/{id_op}/auditoria").json()["eventos"][0]["payload"]["ia"]
 
 
-def test_deve_exigir_corregedor_quando_a_ia_eleva_uma_op_01_para_nivel_3(amb):
+def test_deve_exigir_registrador_externo_quando_a_ia_eleva_uma_op_01_para_nivel_3(amb):
     amb.servico.modelo_risco = _modelo_fixo(3)
 
     op = amb.criar()
 
     assert (op["codigo_operacao"], op["nivel_piso"], op["nivel_final"]) == ("OP-01", 1, 3)
-    assert op["vagas_pendentes"] == ["oficial", "substituto", "corregedor"]
+    assert op["vagas_pendentes"] == ["oficial", "substituto", "registrador_externo"]
     assert any(r.startswith("IA ") for r in op["justificativa_quorum"])
     ia = _ia_do_evento(amb, op["id_operacao"])
     assert ia["aplicada"] and ia["sugestao"] == 3 and ia["probabilidades"]["3"] == "0.9000"

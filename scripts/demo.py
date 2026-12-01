@@ -51,7 +51,7 @@ NASC_2 = "11111101552026100001200000000022"
 SERVENTIA = "6ebd7bfa-0bbf-43a8-831e-7d8eb37915e1"
 GENITOR = "genitor[b1000000-0000-4000-8000-000000000002].nome"
 EQUIPE = {"ana": ("oficial", SERVENTIA), "bruno": ("substituto", SERVENTIA),
-          "carla": ("escrevente", SERVENTIA), "rui": ("corregedor", "corregedoria")}
+          "carla": ("escrevente", SERVENTIA), "rui": ("registrador_externo", "externa")}
 
 INICIO_DEMO = datetime(2026, 11, 6, 13, 0, tzinfo=timezone.utc)   # 10:00 em Brasília
 CENA_IA = datetime(2026, 11, 7, 1, 0, tzinfo=timezone.utc)        # 22:00 em Brasília, fora do expediente
@@ -161,7 +161,7 @@ def main(argv=None):
 
     def tok(u):
         papel, serventia = EQUIPE.get(u, ("oficial", SERVENTIA))
-        return {"Authorization": f"Bearer {emitir_token(u, papel, SEGREDO, None if papel == 'corregedor' else serventia)}"}
+        return {"Authorization": f"Bearer {emitir_token(u, papel, SEGREDO, None if papel == 'registrador_externo' else serventia)}"}
 
     def aprovar(op, u, decisao="aprova"):
         return decidir(http, op, u, chaves[u], decisao, headers=tok("ana"), agora=rel())
@@ -181,7 +181,7 @@ def main(argv=None):
     def executar(op, u="carla"):
         return http.post(f"/operacoes/{op}/execucao", headers=tok(u))
 
-    print("Bootstrap: ana (oficial) e bruno (substituto) da serventia titular, rui (corregedor), "
+    print("Bootstrap: ana (oficial) e bruno (substituto) da serventia titular, rui (registrador externo), "
           "carla (escrevente, solicitante).")
     print(f"Relógio da demo: início em {INICIO_DEMO.isoformat()} (10:00 em Brasília).")
 
@@ -215,14 +215,14 @@ def main(argv=None):
     passo("a aprovação é usada em outra operação", http.post(f"/operacoes/{op1}/decisoes", json=corpo))
     passo("carla tenta aprovar o próprio pedido", aprovar(op3, "carla"))
 
-    cena("4. Retificação de filiação exige o corregedor (OP-03, nível 3)")
+    cena("4. Retificação de filiação exige o registrador externo (OP-03, nível 3)")
     r, op4 = criar(GENITOR, "Marta Ficticia Sorensen Lima")
     passo("carla pede retificação do nome do genitor", r)
     passo("vagas pendentes: " + ", ".join(r.json()["vagas_pendentes"]))
     passo("ana (oficial) aprova", aprovar(op4, "ana"))
     passo("bruno (substituto) aprova", aprovar(op4, "bruno"))
-    passo("tentativa de executar sem o corregedor", executar(op4))
-    passo("rui (corregedor) aprova", aprovar(op4, "rui"))
+    passo("tentativa de executar sem o registrador externo", executar(op4))
+    passo("rui (registrador externo) aprova", aprovar(op4, "rui"))
     passo("execução", executar(op4))
 
     cena("5. Cadastro governado de aprovador (OP-05, nível 3)")
@@ -310,8 +310,8 @@ def main(argv=None):
         passo("explicação no ledger: " + ", ".join(f"{c['atributo']} (+{c['contribuicao']})" for c in ia["explicacao"]))
         passo("ana (oficial) aprova", aprovar(op8, "ana"))
         passo("bruno (substituto) aprova", aprovar(op8, "bruno"))
-        passo("tentativa de executar sem o corregedor", executar(op8))
-        passo("rui (corregedor) aprova", aprovar(op8, "rui"))
+        passo("tentativa de executar sem o registrador externo", executar(op8))
+        passo("rui (registrador externo) aprova", aprovar(op8, "rui"))
         passo("execução", executar(op8))
 
     cena("9. Integridade do ledger com checkpoints de Merkle")

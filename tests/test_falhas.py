@@ -205,7 +205,7 @@ def test_deve_bloquear_execucao_quando_a_aprovacao_expira(amb):
     assert r.status_code == 409 and r.json()["bloqueado"] == "quorum_insuficiente_na_execucao"
 
 
-def test_deve_bloquear_execucao_de_nivel_3_sem_corregedor(amb):
+def test_deve_bloquear_execucao_de_nivel_3_sem_registrador_externo(amb):
     op = amb.criar(alteracoes=GENITOR)
     id_op = op["id_operacao"]
     amb.decidir(id_op, "ana")
@@ -213,7 +213,7 @@ def test_deve_bloquear_execucao_de_nivel_3_sem_corregedor(amb):
 
     r = amb.executar(id_op)
 
-    assert r.status_code == 409 and r.json()["bloqueado"] == "corregedor_exigido"
+    assert r.status_code == 409 and r.json()["bloqueado"] == "registrador_externo_exigido"
 
 
 def test_deve_bloquear_execucao_de_operacao_expirada(amb):

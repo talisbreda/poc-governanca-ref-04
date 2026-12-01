@@ -119,9 +119,9 @@ def test_nao_deve_gravar_checkpoint_quando_a_operacao_ainda_nao_terminou(amb):
     assert amb.repositorio.listar() == []
 
 
-@pytest.mark.parametrize("usuario, papel, status", [("ana", "oficial", 201), ("rui", "corregedor", 201),
+@pytest.mark.parametrize("usuario, papel, status", [("ana", "oficial", 201), ("rui", "registrador_externo", 201),
                                                      ("carla", "escrevente", 403)])
-def test_deve_emitir_sob_demanda_so_para_oficial_e_corregedor(amb, usuario, papel, status):
+def test_deve_emitir_sob_demanda_so_para_oficial_e_registrador_externo(amb, usuario, papel, status):
     amb.criar()
 
     r = amb.anonimo.post("/ledger/checkpoints", headers=amb.token(usuario, papel))

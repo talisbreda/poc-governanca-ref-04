@@ -123,7 +123,7 @@ A assinatura é Ed25519 sobre o JSON canônico dos cinco primeiros campos. O che
 | Gatilho | Onde |
 |---|---|
 | Fim de operação: execução, recusa ou expiração | `_checkpoint_ao_terminar`, chamado **depois** do commit |
-| Sob demanda | `POST /ledger/checkpoints` (oficial ou corregedor) |
+| Sob demanda | `POST /ledger/checkpoints` (oficial ou registrador externo) |
 | Periódico | `AgendadorCheckpoints`, uma thread de fundo com conexão própria ao banco |
 
 O agendador acorda a cada `REF04_INTERVALO_CHECKPOINT` segundos (padrão 300; 0 desliga) e chama `emitir_checkpoint_se_necessario`. Ele só emite se há eventos, se o ledger cresceu desde o último checkpoint e se o intervalo desde o último já passou. `Repositorio.gravar_se_novo` ainda descarta um checkpoint idêntico ao último (mesmo tamanho e raiz). Uma trava (`RLock`) serializa a escrita entre o agendador e os checkpoints de término.

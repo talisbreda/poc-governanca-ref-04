@@ -31,11 +31,11 @@ def test_deve_responder_401_e_nao_422_quando_a_criacao_vem_sem_token(amb):
 @pytest.mark.parametrize("usuario, papel, serventia, status", [
     ("carla", "escrevente", None, 200),
     ("bruno", "substituto", None, 200),
-    ("rui", "corregedor", None, 200),
+    ("rui", "registrador_externo", None, 200),
     ("davi", "oficial", OUTRA_SERVENTIA, 403),
     ("zeca", "escrevente", OUTRA_SERVENTIA, 403),
 ])
-def test_deve_liberar_a_visao_operacional_so_para_a_titular_e_o_corregedor(amb, id_op, usuario, papel, serventia,
+def test_deve_liberar_a_visao_operacional_so_para_a_titular_e_o_registrador_externo(amb, id_op, usuario, papel, serventia,
                                                                           status):
     headers = amb.token(usuario, papel, serventia) if serventia else amb.token(usuario, papel)
 
@@ -48,12 +48,12 @@ def test_deve_liberar_a_visao_operacional_so_para_a_titular_e_o_corregedor(amb, 
 
 @pytest.mark.parametrize("usuario, papel, serventia, status", [
     ("ana", "oficial", None, 200),
-    ("rui", "corregedor", None, 200),
+    ("rui", "registrador_externo", None, 200),
     ("carla", "escrevente", None, 403),
     ("bruno", "substituto", None, 403),
     ("davi", "oficial", OUTRA_SERVENTIA, 403),
 ])
-def test_deve_liberar_a_auditoria_so_para_o_oficial_da_titular_e_o_corregedor(amb, id_op, usuario, papel, serventia,
+def test_deve_liberar_a_auditoria_so_para_o_oficial_da_titular_e_o_registrador_externo(amb, id_op, usuario, papel, serventia,
                                                                              status):
     headers = amb.token(usuario, papel, serventia) if serventia else amb.token(usuario, papel)
 

@@ -88,19 +88,19 @@ def test_deve_executar_nivel_2_pedido_pela_oficial_quando_o_substituto_aprova(am
     assert r.status_code == 200 and r.json()["estado"] == "executada"
 
 
-def test_deve_exigir_oficial_e_corregedor_quando_o_substituto_pede_nivel_3(amb):
+def test_deve_exigir_oficial_e_registrador_externo_quando_o_substituto_pede_nivel_3(amb):
     _serventia_de_duas_pessoas(amb)
     op = _pedir(amb, "bruno", "substituto", GENITOR)
     id_op = op["id_operacao"]
 
     amb.decidir(id_op, "bruno")
     amb.decidir(id_op, "ana")
-    sem_corregedor = amb.executar(id_op)
+    sem_registrador_externo = amb.executar(id_op)
     amb.decidir(id_op, "rui")
     r = amb.executar(id_op)
 
     assert op["excecao"] == {"vaga": 1, "papel": "substituto", "motivo": "vaga_sem_outro_ocupante"}
-    assert _bloqueio(sem_corregedor) == "corregedor_exigido"
+    assert _bloqueio(sem_registrador_externo) == "registrador_externo_exigido"
     assert r.json()["estado"] == "executada"
 
 

@@ -116,7 +116,7 @@ Uma única transação, com o advisory lock e `SELECT ... FOR UPDATE` no conteú
 | # | Checagem | Motivo |
 |---|---|---|
 | 1 | prazo | `operacao_expirada` |
-| 2 | em aprovação e só falta o corregedor | `corregedor_exigido` |
+| 2 | em aprovação e só falta o registrador externo | `registrador_externo_exigido` |
 | 3 | estado é `aprovada` | `estado_invalido:<estado>` |
 | 4 | hash do conteúdo **armazenado agora** é o hash atual do ledger | `conteudo_adulterado` |
 | 5 | aprovações vigentes ≥ quórum | `quorum_insuficiente_na_execucao` |

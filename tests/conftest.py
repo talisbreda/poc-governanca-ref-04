@@ -25,7 +25,7 @@ OUTRA_SERVENTIA = "serventia-outra"
 # Aprovadores iniciais: id -> (papel, serventia)
 APROVADORES = {"ana": ("oficial", SERVENTIA), "bruno": ("substituto", SERVENTIA), "edu": ("substituto", SERVENTIA),
                "carla": ("escrevente", SERVENTIA), "davi": ("oficial", OUTRA_SERVENTIA),
-               "rui": ("corregedor", "corregedoria")}
+               "rui": ("registrador_externo", "externa")}
 
 
 class Relogio:
@@ -61,7 +61,7 @@ class Ambiente:
             for uid, (papel, serventia) in APROVADORES.items()])
 
     def token(self, usuario, papel, serventia=SERVENTIA):
-        if papel == "corregedor":
+        if papel == "registrador_externo":
             serventia = None
         return {"Authorization": f"Bearer {emitir_token(usuario, papel, SEGREDO, serventia)}"}
 

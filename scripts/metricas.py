@@ -72,7 +72,7 @@ def medir_sobrecarga(repeticoes: int) -> dict:
     conn = db.conectar(DSN)
     carregar(conn, FonteSnapshot(RAIZ / "dados" / "snapshot_exemplo.json"))
     chaves = {u: cripto.gerar_chave() for u in ("ana", "bruno", "rui")}
-    papeis = {"ana": ("oficial", SERVENTIA), "bruno": ("substituto", SERVENTIA), "rui": ("corregedor", "corregedoria")}
+    papeis = {"ana": ("oficial", SERVENTIA), "bruno": ("substituto", SERVENTIA), "rui": ("registrador_externo", "externa")}
     with tempfile.TemporaryDirectory() as dir_cps:
         servico = Servico(conn, cripto.gerar_chave(), ExecutorLocal(), chave_hmac=os.urandom(32),
                           repositorio_checkpoints=checkpoints.Repositorio(dir_cps))

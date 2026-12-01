@@ -20,9 +20,9 @@ A aprovação é organizada em **vagas**. Cada aprovação válida ocupa uma vag
 |---|---|---|---|
 | 1 | 1 oficial **ou** substituto da serventia titular | 1 | separação entre solicitante e aprovador |
 | 2 | 1 oficial **e** 1 substituto da serventia titular | 2 | papéis distintos dentro da serventia |
-| 3 | 1 oficial e 1 substituto da titular **e** 1 corregedor | 3 | um aprovador fora da hierarquia da serventia |
+| 3 | 1 oficial e 1 substituto da titular **e** 1 registrador externo | 3 | um aprovador fora da hierarquia da serventia |
 
-A **serventia titular** é a dona do ato (`id_serventia`). Só ela solicita e só ela escreve no ato; o corregedor apenas autoriza.
+A **serventia titular** é a dona do ato (`id_serventia`). Só ela solicita e só ela escreve no ato; o registrador externo apenas autoriza.
 
 ## Catálogo
 
@@ -46,12 +46,12 @@ A **serventia titular** é a dona do ato (`id_serventia`). Só ela solicita e s�
   - atributo em `nome`, `nome_apos_casamento`, `sexo`, `data_nascimento`, `cpf` → OP-02, nível 2;
   - qualquer outro → OP-01, nível 1.
 - Uma retificação com campos de níveis diferentes recebe o **maior** nível, e todas as regras acionadas entram na justificativa.
-- **Cadastro de aprovador** → OP-05, nível 3: vagas de oficial e substituto da serventia do novo aprovador, mais corregedor. Corregedores e novas serventias entram só pelo bootstrap da implantação.
+- **Cadastro de aprovador** → OP-05, nível 3: vagas de oficial e substituto da serventia do novo aprovador, mais registrador externo. Registradores externos e novas serventias entram só pelo bootstrap da implantação.
 - **Exceção de quórum:** quem pede não ocupa vaga, salvo quando a vaga do seu papel não tem outro ocupante possível na serventia (nível 2 ou 3, solicitante oficial ou substituto, ninguém mais ativo com esse papel). Nesse caso ele ocupa essa vaga com aprovação assinada e as demais continuam exigindo outras pessoas. A decisão é gravada na criação da operação (detalhes em `docs/funcionamento/03-politica-e-vagas.md`, seção 3.8).
 - O classificador de risco pode **elevar** o nível (quórum final = máximo entre piso e sugestão), nunca reduzir. A composição de vagas segue o nível final.
 
 ## Ressalvas
 
-- **O quórum 3 com corregedor é um controle proposto pela PoC**, não uma exigência atual do REF nem da lei. A retificação administrativa do art. 110 da Lei 6.015/73 é feita pelo próprio oficial, sem autorização judicial nem do Ministério Público (redação dada pela Lei 13.484/2017; conferir o texto vigente). O co-aprovador externo é um controle **mais forte que o mínimo legal**, aplicado só ao nível mais crítico. Ele não exige mudança no REF: a escrita no ato continua exclusiva da serventia titular, e o corregedor apenas autoriza no gateway, que fica na frente do REF.
+- **O quórum 3 com registrador externo é um controle proposto pela PoC**, não uma exigência atual do REF nem da lei. A retificação administrativa do art. 110 da Lei 6.015/73 é feita pelo próprio oficial, sem autorização judicial nem do Ministério Público (redação dada pela Lei 13.484/2017; conferir o texto vigente). O co-aprovador externo é um controle **mais forte que o mínimo legal**, aplicado só ao nível mais crítico. Ele não exige mudança no REF: a escrita no ato continua exclusiva da serventia titular, e o registrador externo apenas autoriza no gateway, que fica na frente do REF.
 - **OP-06 a OP-09 estão classificadas, mas não implementadas.** A PoC implementa retificação e cancelamento; as demais seguem o mesmo mecanismo (vagas por nível, envelope assinado, ledger) e ficam documentadas como cobertas pelo desenho. Os nomes serão alinhados aos tipos de averbação da API do REF quando o `openapi.json` estiver disponível.
 - **A classificação é uma proposta técnica para a PoC**, e não substitui a avaliação jurídica do registrador.

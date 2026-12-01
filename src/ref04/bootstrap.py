@@ -1,7 +1,7 @@
 """Bootstrap dos aprovadores iniciais, feito na implantação.
 
 Depois do bootstrap, novos aprovadores só entram por cadastro governado (endossos).
-Corregedores e novas serventias entram apenas por aqui.
+Registradores externos e novas serventias entram apenas por aqui.
 
     python -m ref04.bootstrap arquivo.json      # ou "-" para ler da entrada padrão
 

@@ -73,7 +73,7 @@ O gateway REF-04 fica **na frente das escritas sensíveis, dentro da serventia**
 
 | O REF tem | A REF-04 acrescenta |
 |---|---|
-| identidade da serventia | identidade individual: oficial, substituto, escrevente, corregedor |
+| identidade da serventia | identidade individual: oficial, substituto, escrevente, registrador externo |
 | qualquer portador do token escreve | quórum proporcional à criticidade, com papéis distintos |
 | aceite sem conteúdo e sem histórico | aprovação assinada sobre o hash do conteúdo exato e do estado do ato |
 | integridade dos **atos** | evidência verificável do **processo de decisão**: quem pediu, quem aprovou qual versão, o que foi bloqueado |
@@ -88,7 +88,7 @@ A REF-04 não trata todas as alterações do mesmo jeito. Cada operação é cla
 |---|---|---|
 | 1 | correção de um dado que não identifica a pessoa (naturalidade, hora ou tipo de parto) | o oficial **ou** um substituto da serventia dona do ato |
 | 2 | mudança na identidade civil (nome, sexo, data de nascimento, CPF) | o oficial **e** um substituto da serventia dona do ato |
-| 3 | mudança de filiação, cancelamento do ato e cadastro de um novo aprovador | o oficial, um substituto **e** um corregedor |
+| 3 | mudança de filiação, cancelamento do ato e cadastro de um novo aprovador | o oficial, um substituto **e** um registrador externo |
 
 Em regra, quem pede não aprova o próprio pedido. A exceção existe porque a maioria das serventias tem só um oficial e um substituto: quando um deles pede uma operação de nível 2 ou 3 e ninguém mais na serventia tem o seu papel, ele ocupa a vaga do próprio papel com uma aprovação assinada, e as demais vagas continuam exigindo outras pessoas. No nível 1 não há exceção, e em nenhum nível uma pessoa sozinha executa uma operação. Uma alteração que mexe em dados de níveis diferentes recebe o maior deles. Além dessas regras fixas, um classificador de risco pode **elevar** o nível quando o contexto do pedido é suspeito (horário atípico, muitos pedidos seguidos, histórico de conflitos da pessoa), mas nunca reduzi-lo. A classificação detalhada está no documento 3.
 
@@ -108,20 +108,20 @@ Em regra, quem pede não aprova o próprio pedido. A exceção existe porque a m
 | Leitura de atos e de conflitos | fonte de dados: carrega os atos no registro local e alimenta o classificador de risco | | implementado (só leitura) |
 | Aceite entre serventias, lavratura, anotação, vinculação | fora do escopo | | |
 
-## 0.5 O corregedor como controle proposto
+## 0.5 O registrador externo como controle proposto
 
-No nível 3 (filiação, cancelamento e cadastro de aprovador), a PoC exige, além do oficial e do substituto da serventia, um **corregedor**, papel externo à hierarquia da serventia. A justificativa:
+No nível 3 (filiação, cancelamento e cadastro de aprovador), a PoC exige, além do oficial e do substituto da serventia, um **registrador externo**: o oficial registrador de outra serventia, fora da hierarquia da serventia titular. A justificativa:
 
 1. **Oficial e substituto não são independentes.** O substituto é designado pelo próprio oficial. Exigir os dois segura um insider sozinho, mas não um conluio interno.
-2. **O ator existe.** As Corregedorias já fiscalizam as serventias, e o REF lista "entidades fiscalizadoras" entre seus atores.
-3. **Não exige mudança no REF.** O corregedor só autoriza no gateway; a escrita continua exclusiva da serventia titular.
-4. **É uma escolha declarada.** Pelo art. 110 da Lei 6.015/73, o oficial retifica sozinho. O corregedor é um controle **mais forte que o mínimo legal**, aplicado só ao nível mais crítico, e não uma afirmação sobre o que a lei exige.
+2. **Quem responde é um registrador.** "Registrador" é o oficial titular de uma serventia (Lei 8.935/94). Um registrador de fora conhece o ato e o procedimento, responde pela própria delegação e não está subordinado ao oficial que aprova o pedido. Essa escolha veio do retorno da apresentação, em que se observou que o responsável numa instância acima da serventia é sempre um registrador, e não um juiz que aprovaria cada retificação.
+3. **Não exige mudança no REF.** O registrador externo só autoriza no gateway; a escrita continua exclusiva da serventia titular.
+4. **É uma escolha declarada.** Pelo art. 110 da Lei 6.015/73, o oficial retifica sozinho. O registrador externo é um controle **mais forte que o mínimo legal**, aplicado só ao nível mais crítico, e não uma afirmação sobre o que a lei exige.
 
 A independência cresce com a criticidade: no nível 2, papéis distintos dentro da serventia; no nível 3, um aprovador fora dela.
 
 ## 0.6 Escopo da PoC
 
 - A API do REF é usada **só para leitura**; as operações são aplicadas num registro local (documento 8).
-- A federação é simulada: serventias e corregedoria são atributos e chaves dentro de um único serviço.
+- A federação é simulada: as serventias e os registradores externos são atributos e chaves dentro de um único serviço.
 - A PoC não determina validade jurídica, não conclui fraude e não acusa automaticamente; a supervisão humana é obrigatória.
 - Ficam fora: escrita no REF real, provedor de identidade completo, HSM, carimbo de tempo externo (RFC 3161), consenso distribuído.

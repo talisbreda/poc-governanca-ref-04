@@ -1,8 +1,8 @@
 {
-  "_comentario": "Formato do bootstrap (REF04_BOOTSTRAP). Substitua as chaves públicas pelas geradas com 'ref04-aprovador chaves'. Corregedores usam serventia 'corregedoria'.",
+  "_comentario": "Formato do bootstrap (REF04_BOOTSTRAP). Substitua as chaves públicas pelas geradas com 'ref04-aprovador chaves'. Registradores externos usam serventia 'externa'.",
   "aprovadores": [
     {"id": "ana", "nome": "Ana", "papel": "oficial", "serventia": "6ebd7bfa-0bbf-43a8-831e-7d8eb37915e1", "chave_publica": "<chave pública Ed25519 em base64>"},
     {"id": "bruno", "nome": "Bruno", "papel": "substituto", "serventia": "6ebd7bfa-0bbf-43a8-831e-7d8eb37915e1", "chave_publica": "<chave pública Ed25519 em base64>"},
-    {"id": "rui", "nome": "Rui", "papel": "corregedor", "serventia": "corregedoria", "chave_publica": "<chave pública Ed25519 em base64>"}
+    {"id": "rui", "nome": "Rui", "papel": "registrador_externo", "serventia": "externa", "chave_publica": "<chave pública Ed25519 em base64>"}
   ]
 }

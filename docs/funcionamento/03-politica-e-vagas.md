@@ -69,7 +69,7 @@ Uma vaga é `{papeis: [...], titular: bool}`. `titular: true` quer dizer que o a
 |---|---|---|---|
 | 1 | `[{papeis: [oficial, substituto], titular: true}]` | 1 | solicitante e aprovador distintos |
 | 2 | `[{papeis: [oficial], titular: true}, {papeis: [substituto], titular: true}]` | 2 | dois papéis distintos dentro da serventia |
-| 3 | as duas do nível 2 + `{papeis: [corregedor], titular: false}` | 3 | um aprovador fora da hierarquia da serventia |
+| 3 | as duas do nível 2 + `{papeis: [registrador_externo], titular: false}` | 3 | um aprovador fora da hierarquia da serventia |
 
 Quem pede não ocupa vaga, com uma exceção: quando ninguém mais na serventia pode ocupar a vaga do papel do solicitante (seção 3.8).
 
@@ -97,11 +97,11 @@ Exemplos para um ato da serventia S:
 |---|---|---|
 | 1 | substituto de S | ocupa a vaga 0; quórum atingido |
 | 1 | oficial de outra serventia | `serventia_nao_titular` |
-| 1 | corregedor | `papel_inadequado` (o corregedor não aprova nos níveis 1 e 2) |
+| 1 | registrador externo | `papel_inadequado` (o registrador externo não aprova nos níveis 1 e 2) |
 | 2 | oficial de S, depois outro substituto de S | vagas 0 e 1; quórum atingido |
 | 2 | substituto de S, depois outro substituto de S | o segundo recebe `papel_ja_representado` |
-| 3 | oficial de S, substituto de S | vagas 0 e 1 ocupadas; falta a 2 (corregedor) |
-| 3 | corregedor | vaga 2 (não titular: a serventia dele não importa) |
+| 3 | oficial de S, substituto de S | vagas 0 e 1 ocupadas; falta a 2 (registrador externo) |
+| 3 | registrador externo | vaga 2 (não titular: a serventia dele não importa) |
 
 O índice da vaga ocupada é gravado no evento `aprovacao_registrada` (`vaga`) e reconferido na execução (`_cabe_na_vaga`).
 
@@ -110,9 +110,9 @@ O índice da vaga ocupada é gravado no evento `aprovacao_registrada` (`vaga`) e
 Em `operacao.py`:
 - `vagas_ocupadas()` é o conjunto de índices das aprovações que valem para o conteúdo atual;
 - `quorum_atingido()` é verdadeiro quando **todas** as vagas estão ocupadas;
-- `vagas_pendentes()` lista os papéis que faltam, como `["oficial", "substituto", "corregedor"]`, ou `["oficial ou substituto"]` no nível 1. A vaga reservada pela exceção aparece como `oficial (o solicitante, por exceção)` (seção 3.8).
+- `vagas_pendentes()` lista os papéis que faltam, como `["oficial", "substituto", "registrador_externo"]`, ou `["oficial ou substituto"]` no nível 1. A vaga reservada pela exceção aparece como `oficial (o solicitante, por exceção)` (seção 3.8).
 
-Na execução, se a operação está `em_aprovacao` e a única vaga pendente é a do corregedor, o motivo do bloqueio é o explícito `corregedor_exigido`. Se faltar mais de uma vaga, o motivo é o genérico `estado_invalido:em_aprovacao`.
+Na execução, se a operação está `em_aprovacao` e a única vaga pendente é a do registrador externo, o motivo do bloqueio é o explícito `registrador_externo_exigido`. Se faltar mais de uma vaga, o motivo é o genérico `estado_invalido:em_aprovacao`.
 
 ## 3.7 A classificação é fixada na criação
 
@@ -135,7 +135,7 @@ Histórico: até 07/11/2026, a alteração aceitava trocar os campos sem reclass
 
 A decisão é da função pura `excecao_do_solicitante(vagas, papel, solicitante_habilitado, outros_do_papel)`. O serviço só fornece os fatos, consultando a tabela `aprovadores`. A função procura uma vaga titular que aceite **apenas** o papel do solicitante. No nível 1, a única vaga aceita dois papéis, então a exceção nunca se aplica: a autoaprovação no nível 1 executaria a operação com uma pessoa só.
 
-**Exemplos** (serventia S com a oficial Ana e o substituto Bruno; Rui é corregedor):
+**Exemplos** (serventia S com a oficial Ana e o substituto Bruno; Rui é registrador externo):
 
 | Quem pede | Operação | Exceção | Quem precisa aprovar |
 |---|---|---|---|

@@ -1,8 +1,8 @@
 # Avaliação da EP4
 
-Gerado em 2026-11-08T22:07:51+00:00 a partir do commit `d8d7430`.
+Gerado em 2026-12-01T21:04:47+00:00 a partir do commit `8f021a6`.
 
-**Resultado:** completo. Suíte com 313 testes.
+**Resultado:** completo. Suíte com 330 testes.
 
 ## Resumo
 
@@ -35,7 +35,7 @@ Gerado em 2026-11-08T22:07:51+00:00 a partir do commit `d8d7430`.
 | F-12 | Diretório de checkpoints indisponível na execução | `tests/test_falhas.py::test_deve_concluir_operacao_quando_o_checkpoint_falha` | passou | passou | A operação fica sem checkpoint de término até a próxima emissão periódica |
 | F-13 | Aprovador desativado depois de aprovar | `tests/test_falhas.py::test_deve_bloquear_execucao_quando_o_aprovador_e_desativado` | passou | passou | Uma desativação após a execução não desfaz a operação |
 | F-14 | Aprovação expirada antes da execução | `tests/test_falhas.py::test_deve_bloquear_execucao_quando_a_aprovacao_expira` | passou | passou | O prazo depende do relógio do serviço e da tolerância de dois minutos |
-| F-15 | Operação de nível 3 sem corregedor | `tests/test_falhas.py::test_deve_bloquear_execucao_de_nivel_3_sem_corregedor` | passou | passou | A independência é verificada por papel e serventia, não por vínculo pessoal |
+| F-15 | Operação de nível 3 sem registrador externo | `tests/test_falhas.py::test_deve_bloquear_execucao_de_nivel_3_sem_registrador_externo` | passou | passou | A independência é verificada por papel e serventia, não por vínculo pessoal |
 | F-16 | Operação executada depois do prazo | `tests/test_falhas.py::test_deve_bloquear_execucao_de_operacao_expirada` | passou | passou | O prazo é fixo em sete dias e não é configurável por tipo de operação |
 | F-17 | Modelo de risco ausente no serviço | `tests/test_falhas.py::test_deve_aplicar_so_o_piso_quando_o_modelo_esta_ausente` | passou | passou | Sem modelo, o nível final é sempre o piso e não há ganho de classificação |
 | F-18 | Arquivo do modelo adulterado depois do treino | `tests/test_falhas.py::test_deve_recusar_modelo_quando_o_sha256_nao_confere` | passou | passou | O `sha256` sozinho não protege contra quem reescreve o arquivo e os metadados, por isso há assinatura |

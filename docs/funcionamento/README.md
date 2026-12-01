@@ -10,7 +10,7 @@ Os documentos refletem o código em 07/11/2026, com o modelo de risco `f625f69cf
 
 | # | Documento | O que explica |
 |---|---|---|
-| 0 | [Contexto: o REF, o problema e a lacuna](00-contexto.md) | registro civil, o que o REF faz, por que uma credencial única é um risco, onde a REF-04 entra e por que existe o corregedor |
+| 0 | [Contexto: o REF, o problema e a lacuna](00-contexto.md) | registro civil, o que o REF faz, por que uma credencial única é um risco, onde a REF-04 entra e por que existe o registrador externo |
 | 1 | [Visão geral e arquitetura](01-visao-geral.md) | atores, componentes, tabelas, fronteiras de confiança e o caminho de uma operação de ponta a ponta |
 | 2 | [Identidade, papéis e cadastro de aprovadores](02-identidade-e-aprovadores.md) | token, serventia, quem pode o quê, bootstrap e cadastro governado por endossos |
 | 3 | [Política: catálogo, níveis e vagas](03-politica-e-vagas.md) | como uma solicitação é reconhecida no catálogo de operações críticas e vira um nível e uma composição de aprovadores |
