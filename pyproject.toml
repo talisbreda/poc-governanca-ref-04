@@ -24,6 +24,7 @@ teste = ["pytest==9.1.1"]
 ref04-aprovador = "ref04.cli:main"
 ref04-verificador = "ref04.verificador:main"
 ref04-carga = "ref04.carga:main"
+ref04-painel = "ref04.painel.__main__:main"
 
 [build-system]
 requires = ["setuptools>=68"]
@@ -31,6 +32,9 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+"ref04.painel" = ["estatico/*"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src", "tests"]

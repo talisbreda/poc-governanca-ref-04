@@ -78,11 +78,11 @@ Detalhes no documento 7, seção 7.5. O preparo é uma etapa explícita: nem a d
 | 1 | caminho feliz: OP-01, uma aprovação, execução |
 | 2 | conteúdo alterado entre aprovações: aprovação antiga barrada (`conteudo_divergente`) |
 | 3 | replay, reutilização em outra operação e autoaprovação |
-| 4 | filiação (OP-03, nível 3): `corregedor_exigido` até o corregedor aprovar |
+| 4 | filiação (OP-03, nível 3): `registrador_externo_exigido` até o registrador externo aprovar |
 | 5 | cadastro governado: oficial sozinho barrado; com três endossos, efetivado |
 | 6 | insider com acesso ao banco troca o valor aprovado: `conteudo_adulterado` |
 | 7 | cena adversarial: oficial tenta fechar sozinha uma operação de nível 2 |
-| 8 | cena de IA: às 22h, com volume e conflitos, uma OP-01 sobe para o nível 3 e exige corregedor |
+| 8 | cena de IA: às 22h, com volume e conflitos, uma OP-01 sobe para o nível 3 e exige registrador externo |
 | 9 | integridade: checkpoint, exportação, DELETE bloqueado, truncamento por superusuário detectado; com o arquivo de checkpoints do servidor apagado, a testemunha ainda detecta |
 
 O modelo é ligado só na cena 8, para que as outras mostrem o piso de forma previsível. Sem modelo válido, a demo encerra com código 2 e a instrução de preparo; `--sem-modelo` pula a cena explicitamente e `--preparar` treina antes. A cena 9 grava `exportado/ledger_demo.json`, usado para gerar a página de visualização da cadeia.
@@ -93,6 +93,8 @@ python scripts/demo.py | tee evidencias/demo_ep4.txt
 
 **Ao vivo** (`scripts/ao_vivo.sh`, para zsh ou bash): atalhos sobre a API real em container (`reiniciar`, `criar`, `aprovar`, `executar`, `auditoria`, `endossar`, `insider_conteudo`, `insider_trunca`, `insider_apaga_checkpoints`, `checkpoint`, `exportar`, `verificar`, `verificar_sem_testemunha`, `prova`, `ativar_ia`...). Roteiro em `docs/guia-da-demo.md` e colinha em `docs/comandos-da-demo.md`.
 
+**Painel web** (`python -m ref04.painel`, em http://127.0.0.1:8080): interface gráfica num banco próprio (`ref04_painel`). Dá para agir como cada pessoa da serventia (pedir, revisar, aprovar, recusar, alterar, executar), cadastrar aprovadores por endossos, fazer os ataques de insider, auditar o ledger e rodar o roteiro da demo automática passo a passo ou inteiro. As ações passam pelas rotas da API em processo, com o token de quem age, e as assinaturas são feitas pelo painel depois de conferir os hashes, como a CLI do aprovador. O relógio é simulado: começa em 06/11/2026 10:00 (Brasília), anda com o tempo real e pode ser adiantado. O painel escuta só em 127.0.0.1, porque guarda as chaves de todas as pessoas e a credencial de administrador do banco. Detalhes no [README](../../README.md#painel-web).
+
 ## 9.6 Testes
 
 ```bash
@@ -100,14 +102,14 @@ docker compose exec db createdb -U postgres ref04_test
 .venv/bin/python -m pytest -q
 ```
 
-313 testes contra **Postgres real** (papéis, privilégios e triggers iguais aos da aplicação). O `conftest.py` monta um `Ambiente` com o serviço real, relógio controlável e aprovadores via bootstrap; os mocks ficam restritos à API externa (`httpx.MockTransport`).
+330 testes contra **Postgres real** (papéis, privilégios e triggers iguais aos da aplicação). O `conftest.py` monta um `Ambiente` com o serviço real, relógio controlável e aprovadores via bootstrap; os mocks ficam restritos à API externa (`httpx.MockTransport`).
 
 | Arquivo | Cobre |
 |---|---|
 | `test_canonico.py` | canonicalização e hash |
 | `test_politica.py` | catálogo, classificação e vagas |
 | `test_fluxo.py` | fluxo completo, estados, visões |
-| `test_independencia.py` | vagas, serventia titular, corregedor, aprovador desativado |
+| `test_independencia.py` | vagas, serventia titular, registrador externo, aprovador desativado |
 | `test_cadastro.py`, `test_identidade.py` | bootstrap, endossos, tokens |
 | `test_consultas.py`, `test_privacidade.py` | 401/403, exportação sem dados pessoais, HMAC |
 | `test_adversarial.py` | ataques ao processo e ao banco |
@@ -122,6 +124,7 @@ docker compose exec db createdb -U postgres ref04_test
 | `test_visualizar.py` | página da cadeia e lista de permissão |
 | `test_cli.py`, `test_carga.py`, `test_executor_api.py` | CLI, carga, executor da API com mock |
 | `test_demo.py`, `test_preparar_modelo.py`, `test_snapshot_ref.py`, `test_metricas.py` | scripts |
+| `test_painel.py` | painel web: roteiro inteiro, equivalente manual de cada passo, modo automático, papéis, insider, auditoria, relógio e rotas |
 
 ## 9.7 Avaliação reproduzível
 

@@ -6,6 +6,7 @@ Como preparar o ambiente e demonstrar cada parte da PoC. Para entender o que aco
 |---|---|---|
 | **Demo automática** (`scripts/demo.py`) | cerca de 2 min | apresentação curta, ou plano B se algo falhar ao vivo |
 | **Demo ao vivo** (atalhos de `scripts/ao_vivo.sh`) | 12 a 18 min | mostrar servidor, CLI dos aprovadores e verificador como peças separadas |
+| **Painel web** (`painel`, ou `python -m ref04.painel`) | livre | mostrar cada papel numa tela, passo a passo ou em modo automático, sem terminal |
 
 A ordem é sempre a mesma: **preparar** o modelo de risco (uma vez), **subir** o ambiente, **demonstrar**, **visualizar** a cadeia numa página estática e **verificar** com o verificador independente.
 
@@ -48,7 +49,7 @@ reiniciar                     # zera o banco, sobe a API sem IA e faz o bootstra
 | carla | escrevente | titular | pede as operações |
 | ana | oficial | titular | aprova; emite checkpoints |
 | bruno | substituto | titular | segundo aprovador |
-| rui | corregedor | corregedoria | terceiro aprovador no nível 3 |
+| rui | `registrador_externo` | `externa` | terceiro aprovador no nível 3 |
 | davi | oficial | outra serventia | mostra que outra serventia não aprova |
 | eva | substituto | titular | cadastrada durante a demo |
 | zeca | escrevente | titular | solicitante da cena da IA |
@@ -91,12 +92,30 @@ Nove cenários em sequência, num banco próprio (`ref04_demo`); a saída é a d
 1. **Caminho feliz (OP-01):** "Retificação simples, nível 1: uma assinatura basta."
 2. **Alteração entre aprovações (OP-02):** "Ana aprovou, a carla troca o nome, a aprovação antiga do Bruno é barrada. Só executa com as duas aprovações da versão nova." **Entrega pedida pelo catálogo.**
 3. **Replay, reutilização, autoaprovação e papel fora da vaga:** todos barrados; a escrevente não aprova o próprio pedido (`solicitante_nao_pode_aprovar`).
-4. **Filiação exige corregedor (OP-03):** oficial e substituto não bastam; `corregedor_exigido` até o Rui aprovar.
+4. **Filiação exige registrador externo (OP-03):** oficial e substituto não bastam; `registrador_externo_exigido` até o Rui aprovar.
 5. **Cadastro governado (OP-05):** o oficial sozinho não cadastra; com os três endossos, sim.
 6. **Insider no banco:** valor aprovado trocado direto no banco; a execução detecta.
 7. **Insider tenta fechar sozinho um nível 2:** a Ana pede a retificação do nome. Como ela é a única oficial, a exceção de quórum reserva para ela a vaga de oficial, e a aprovação dela é aceita ali. A segunda aprovação dela é barrada (`aprovador_repetido`), e a execução fica bloqueada enquanto falta o substituto. "Mesmo na serventia de duas pessoas, ninguém executa sozinho."
 8. **IA:** o classificador eleva uma OP-01 para o nível 3, com a explicação dos fatores.
 9. **Ledger:** checkpoint sob demanda; um superusuário apaga os últimos eventos e a verificação aponta o truncamento. Em seguida ele apaga também o arquivo de checkpoints do servidor: a verificação só com o servidor passa como íntegra, e a cópia da testemunha ainda revela o truncamento.
+
+---
+
+## 2.1 Painel web
+
+```bash
+docker compose up -d db
+painel                                         # atalho; ou .venv/bin/python -m ref04.painel
+```
+
+Abra http://127.0.0.1:8080. O painel usa um banco próprio (`ref04_painel`), então não interfere na API do Compose nem na demo automática.
+
+- **Roteiro da demo:** "Rodar a demo completa" reinicia o ambiente e executa os 66 passos das 9 cenas com o intervalo escolhido (6 s para apresentar). "Pausar" libera as outras telas para uma ação à mão no meio; "Continuar" retoma. Cada passo também tem o botão "Executar", e a linha "À mão" diz onde fazer o mesmo nas outras telas.
+- **Pessoas:** escolha Carla para pedir; Ana, Bruno ou Rui para aprovar. Clique numa operação para ver as vagas, os hashes que o aprovador assina, a sugestão da IA e a linha do tempo. Os botões não filtram nada de propósito: tente aprovar como a Carla o próprio pedido e veja o bloqueio.
+- **Insider** e **Auditoria pública:** os ataques da cena 9 e as verificações, com e sem a testemunha, e o botão que abre a página da cadeia.
+- **Barra superior:** relógio simulado (+5 min, +1 h, +1 dia, 22:00), IA ligada ou desligada, estado da cadeia e "Reiniciar ambiente".
+
+O registro de atividades, à direita, mostra cada requisição, a resposta e os eventos novos no ledger.
 
 ---
 
@@ -117,9 +136,9 @@ endossar eva bruno; endossar eva rui
 cadastrar_aprovador eva ana bruno rui
 ```
 
-**O que aparece:** as chaves com `-rw-------` no host; ao endossar, o resumo dos dados e o hash que está sendo assinado; `endossos_insuficientes` ("faltam: substituto, corregedor"); depois `{"registrado": "eva"}`.
+**O que aparece:** as chaves com `-rw-------` no host; ao endossar, o resumo dos dados e o hash que está sendo assinado; `endossos_insuficientes` ("faltam: substituto, registrador externo"); depois `{"registrado": "eva"}`.
 
-**O que falar:** "A chave privada nasce na máquina de cada aprovador; o servidor só recebe a pública. Na EP2, um oficial sozinho podia cadastrar um aprovador fictício e fechar o quórum. Agora cadastrar aprovador é uma operação crítica: precisa dos endossos assinados do oficial, do substituto e do corregedor, cada um vinculado aos dados exatos da nova aprovadora."
+**O que falar:** "A chave privada nasce na máquina de cada aprovador; o servidor só recebe a pública. Na EP2, um oficial sozinho podia cadastrar um aprovador fictício e fechar o quórum. Agora cadastrar aprovador é uma operação crítica: precisa dos endossos assinados do oficial, do substituto e do registrador externo, cada um vinculado aos dados exatos da nova aprovadora."
 
 ### Cena 2: caminho feliz e catálogo (OP-01)
 
@@ -186,7 +205,7 @@ auditoria $OP
 
 **O que aparece:** `conteudo_adulterado`; a auditoria lista todas as tentativas bloqueadas da operação.
 
-### Cena 7: filiação exige o corregedor (OP-03, quórum 3)
+### Cena 7: filiação exige o registrador externo (OP-03, quórum 3)
 
 ```bash
 criar "$GENITOR" "Marta Ficticia Sorensen Lima"
@@ -195,7 +214,7 @@ executar $OP
 aprovar $OP rui; executar $OP
 ```
 
-**O que aparece:** `OP-03`, nível 3, vagas oficial, substituto e corregedor; depois de ana e bruno, pendente só "corregedor"; `corregedor_exigido`; com o Rui, `executada`.
+**O que aparece:** `OP-03`, nível 3, vagas oficial, substituto e registrador externo; depois de ana e bruno, pendente só "registrador_externo"; `registrador_externo_exigido`; com o Rui, `executada`.
 
 **O que falar:** "Filiação mexe em parentesco e sucessão. O oficial e o substituto são da mesma serventia, e o substituto é subordinado ao oficial; no nível 3 entra alguém de fora da hierarquia. É um controle **proposto**, mais forte que o mínimo legal, e não exige mudança no REF: a escrita continua só com a serventia titular."
 
@@ -239,7 +258,7 @@ recusar $OP ana
 criar_como zeca registrado.naturalidade "Biguacu/SC"
 ```
 
-**O que aparece:** retificações de piso 1 com nível final 2 ou 3; a regra "IA ...: risco eleva para nível N (principais fatores: ...)"; probabilidades, fatores a favor e os sinais (hora, volume, rejeições, conflitos). Com as recusas, as rejeições sobem e o nível vai a 3, passando a exigir o corregedor.
+**O que aparece:** retificações de piso 1 com nível final 2 ou 3; a regra "IA ...: risco eleva para nível N (principais fatores: ...)"; probabilidades, fatores a favor e os sinais (hora, volume, rejeições, conflitos). Com as recusas, as rejeições sobem e o nível vai a 3, passando a exigir o registrador externo.
 
 **O que falar:** "O piso só olha o que é verificável. A IA olha o contexto calculado pelo sistema: o ato envolve uma pessoa com conflitos registrados, o solicitante acumula recusas, a hora pode estar fora do expediente. Ela **só eleva**: nível final é o máximo entre piso e sugestão. Finalidade e justificativa, que o solicitante escreve, nunca entram." O resultado exato depende da hora (fora do expediente pesa), mas a elevação aparece mesmo de dia, por causa dos conflitos.
 

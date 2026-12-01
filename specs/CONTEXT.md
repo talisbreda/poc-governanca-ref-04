@@ -18,6 +18,7 @@ PoC individual REF-04 (INE5448, UFSC, 2026-2): gateway de governança para opera
 - `src/ref04/`: código do gateway, CLI do aprovador e verificador
 - `sql/`: papéis e esquema (ledger com privilégios e triggers append-only)
 - `tests/`: suíte normal e adversarial (conftest com relógio controlável)
+- `src/ref04/painel/`: painel web (ambiente simulado, roteiro da demo, rotas JSON e página estática)
 - `scripts/`: `demo.py` (demo automática), `ao_vivo.sh` (atalhos da demo ao vivo), `snapshot_ref.py` (captura da API)
 - `dados/`: `snapshot_exemplo.json` (3 atos fictícios no formato AtoNoDetalhe)
 - `evidencias/`: saídas de testes e demo usadas no relatório
@@ -38,6 +39,7 @@ PoC individual REF-04 (INE5448, UFSC, 2026-2): gateway de governança para opera
 - Visões operacional e de auditoria (JSON)
 - Executor plugável: `ExecutorLocal` (padrão) e `ExecutorApiRef` (extensão)
 - Carga de atos por snapshot ou API do REF (somente leitura)
+- Painel web local (`python -m ref04.painel`, banco `ref04_painel`): papéis da serventia, cadastro, insider, auditoria e roteiro da demo passo a passo ou automático, sobre as rotas reais da API
 
 ## Convenções e Padrões
 - Código, nomes e mensagens em português, sem acentos em identificadores (`registrar_decisao`, `hash_alvo`)
@@ -56,5 +58,6 @@ PoC individual REF-04 (INE5448, UFSC, 2026-2): gateway de governança para opera
 - `src/ref04/politica.py`: piso de regras versionado
 - `src/ref04/cli.py`: CLI do aprovador (confere hashes e assina)
 - `src/ref04/api.py`: rotas FastAPI e autenticação JWT
+- `src/ref04/painel/ambiente.py`, `roteiro.py`: ações do painel e cenas da demo em passos
 - `sql/001_esquema.sql`: tabelas, triggers e privilégios
 - `docs/funcionamento/`: explicação completa do sistema, do contexto do REF às garantias e limites

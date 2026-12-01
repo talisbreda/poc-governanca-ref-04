@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Painel REF-04</title>
+<link rel="stylesheet" href="/estatico/painel.css">
+</head>
+<body>
+<header id="topo">
+  <div class="marca">
+    <strong>REF-04</strong>
+    <span>Painel de governança</span>
+  </div>
+  <div class="status" id="status"></div>
+  <div class="controles-topo">
+    <div class="grupo" aria-label="Relógio simulado">
+      <span class="rotulo">Relógio</span>
+      <span id="relogio" class="valor">--</span>
+      <button data-acao="avancar_relogio" data-params='{"minutos":5}' title="Avança 5 minutos">+5 min</button>
+      <button data-acao="avancar_relogio" data-params='{"minutos":60}' title="Avança 1 hora">+1 h</button>
+      <button data-acao="avancar_relogio" data-params='{"minutos":1440}' title="Avança 1 dia (envelopes vencem em 60 min)">+1 dia</button>
+      <button data-acao="ir_para_hora" data-params='{"hora":22}' title="Próximas 22:00 em Brasília (fora do expediente)">22:00</button>
+    </div>
+    <div class="grupo" aria-label="Classificador de risco">
+      <span class="rotulo">IA</span>
+      <button id="botao-ia" title="Liga ou desliga o classificador de risco">--</button>
+    </div>
+    <button id="botao-reiniciar" class="perigo" title="Apaga banco, checkpoints e testemunha e recomeça">Reiniciar ambiente</button>
+  </div>
+</header>
+
+<div id="corpo">
+  <nav id="menu" aria-label="Seções do painel"></nav>
+  <main id="conteudo" tabindex="-1"></main>
+  <aside id="atividades" aria-label="Registro de atividades">
+    <div class="cabecalho-atividades">
+      <h2>Registro de atividades</h2>
+      <span id="contagem-atividades" class="discreto"></span>
+    </div>
+    <p class="discreto pequeno">Cada ação passa pelas rotas da API com o token de quem age. Abra uma linha para ver a requisição, a resposta e os eventos que entraram no ledger.</p>
+    <ol id="lista-atividades"></ol>
+  </aside>
+</div>
+
+<dialog id="detalhe" aria-labelledby="detalhe-titulo">
+  <div class="dialogo">
+    <div class="dialogo-topo">
+      <h2 id="detalhe-titulo">Operação</h2>
+      <button id="fechar-detalhe" class="fantasma" aria-label="Fechar">Fechar</button>
+    </div>
+    <div id="detalhe-corpo"></div>
+  </div>
+</dialog>
+
+<div id="aviso" role="status" aria-live="polite"></div>
+<script src="/estatico/painel.js"></script>
+</body>
+</html>

@@ -52,7 +52,7 @@ preparar() {
     {id: "bruno", nome: "Bruno", papel: "substituto", serventia: $serv,             chave_publica: $bruno},
     {id: "carla", nome: "Carla", papel: "escrevente", serventia: $serv,             chave_publica: $carla},
     {id: "davi",  nome: "Davi",  papel: "oficial",    serventia: "serventia-outra", chave_publica: $davi},
-    {id: "rui",   nome: "Rui",   papel: "corregedor", serventia: "corregedoria",    chave_publica: $rui}]}' \
+    {id: "rui",   nome: "Rui",   papel: "registrador_externo", serventia: "externa",    chave_publica: $rui}]}' \
     | _dc exec -T app python -m ref04.bootstrap -
 }
 
@@ -110,7 +110,7 @@ aprovar()  { ref04-aprovador aprovar "$1" --id "$2" --chave "$CHAVES/$2.key" | j
 recusar()  { ref04-aprovador recusar "$1" --id "$2" --chave "$CHAVES/$2.key" | jq "$RESUMO"; }
 executar() { curl -s -X POST $API/operacoes/$1/execucao -H "Authorization: Bearer $TK_CARLA" | jq "$RESUMO"; }
 
-# Linha do tempo da operação, reconstruída do ledger (visão de auditoria: oficial ou corregedor).
+# Linha do tempo da operação, reconstruída do ledger (visão de auditoria: oficial ou registrador externo).
 auditoria() {
   curl -s $API/operacoes/$1/auditoria -H "Authorization: Bearer $TK_ANA" | jq -r '.eventos[] | "\(.seq)\t\(.tipo)\t\(
     .payload.motivo // .payload.envelope.aprovador_id // .payload.aprovacoes_invalidadas // .payload.aprovadores // "")"'
@@ -217,6 +217,12 @@ prova() {
 # Uso: demo_automatica [--sem-modelo]
 demo_automatica() {
   python -W ignore "$RAIZ/scripts/demo.py" "$@"
+}
+
+# Painel web (interface gráfica) num banco próprio (ref04_painel), sem mexer no banco da API: papéis da
+# serventia, roteiro da demo passo a passo e demo automática. Uso: painel [--porta 8080]
+painel() {
+  python -W ignore -m ref04.painel "$@"
 }
 
 echo "Atalhos carregados. API em $API. Antes de começar: preparar_modelo (uma vez) e reiniciar"

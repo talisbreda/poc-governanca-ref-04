@@ -19,6 +19,13 @@ OP_IA=$(jq -r '.eventos[] | select(.seq==48) | .id_operacao' exportado/ledger_de
 visualizar_demo 48 $OP_IA
 ```
 
+## Painel web
+
+```bash
+docker compose up -d db
+painel            # http://127.0.0.1:8080; Roteiro da demo › Rodar a demo completa
+```
+
 ## Cena 1: cadastro governado
 
 ```bash
@@ -82,7 +89,7 @@ executar $OP
 auditoria $OP
 ```
 
-## Cena 7: filiação exige o corregedor
+## Cena 7: filiação exige o registrador externo
 
 ```bash
 criar "$GENITOR" "Marta Ficticia Sorensen Lima"
