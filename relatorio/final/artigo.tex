@@ -1,0 +1,380 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[brazil]{babel}
+\usepackage{newtxtext,newtxmath}
+\usepackage[a4paper,top=2.5cm,bottom=2.5cm,left=2.5cm,right=2.5cm]{geometry}
+\usepackage{microtype}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,backgrounds}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepackage{caption}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+\usepackage{url}
+
+\captionsetup{font=small,labelfont=bf,labelsep=period}
+\setlist{itemsep=1pt,topsep=3pt}
+\renewcommand{\arraystretch}{1.15}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
+
+% Link do repositório (preencher antes de gerar a versão de entrega)
+\newcommand{\repo}{\url{https://github.com/talisbreda/poc-governanca-ref}}
+
+\title{\textbf{Governança e evidência verificável de operações sensíveis\\no Registro Eletrônico Federado}}
+\author{Tális Breda\\[1mm]
+\small Departamento de Informática e Estatística, Universidade Federal de Santa Catarina (UFSC)\\
+\small INE5448, Tópicos Especiais em Aplicações Tecnológicas I, 2026-2, trilha REF (prova de conceito REF-04)}
+\date{1º de dezembro de 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent\textbf{Resumo.} No Registro Eletrônico Federado (REF), a credencial de uma serventia basta para retificar ou cancelar um ato de registro civil, e a trilha do que foi feito fica dispersa entre serviços. Este artigo apresenta uma prova de conceito de um gateway de governança que se coloca entre quem pede uma operação sensível e o registro que a aplica. O gateway exige um número de aprovações proporcional à criticidade da operação, prende cada aprovação ao conteúdo exato do pedido por meio de uma assinatura Ed25519 feita na máquina do aprovador, reconfere tudo na mesma transação que aplica a alteração e grava cada passo num ledger encadeado com árvore de Merkle e checkpoints assinados, copiados para uma testemunha fora do banco. Um classificador de risco calibrado pode elevar o nível de rigor, mas nunca reduzi-lo. A avaliação combina 330 testes automatizados contra PostgreSQL, um catálogo de 48 ameaças ligado a testes (45 de 45 falhas e ataques barrados ou detectados) e medições do classificador em dados sintéticos: F1 macro de 0,907, 78\% das elevações necessárias identificadas e nenhuma violação do nível mínimo, inclusive sob manipulação dos sinais. O custo é de 75 a 151~ms por operação e de 0,24 aprovação extra por pedido.
+
+\medskip
+\noindent\textbf{Palavras-chave:} registro civil; aprovação M-de-N; logs de transparência; árvore de Merkle; classificação de risco calibrada.
+\end{abstract}
+
+% =====================================================================
+\section{Introdução}
+% =====================================================================
+
+O Registro Eletrônico Federado (REF) é uma infraestrutura em que serventias de registro civil autônomas mantêm seus próprios atos e se consultam mutuamente. Operações como a retificação de um nome, a alteração da filiação ou o cancelamento de um ato têm efeito direto sobre direitos da pessoa (identidade, parentesco, estado civil) e, ainda assim, podem ser feitas com uma única credencial: a especificação OpenAPI do núcleo autoritativo do REF \cite{refapi} mostra que a retificação estruturada (\texttt{POST /atos/\{matricula\}/averbacoes}) exige apenas o token da serventia, sem nenhuma aprovação adicional. O único mecanismo de aprovação existente na API (\texttt{POST /atos/\{id\}/aprovacao}), usado no aceite entre serventias, não tem corpo de requisição, de modo que a aprovação se refere ao identificador do ato e não ao conteúdo aprovado, e guarda só a posição atual, que é sobrescrita a cada mudança.
+
+Disso decorrem dois problemas. Primeiro, o comprometimento de uma credencial, ou a ação de alguém de dentro da serventia, basta para alterar um ato indevidamente. Segundo, o conteúdo pode mudar entre a aprovação e a execução (condição de corrida do tipo \textit{time-of-check/time-of-use}) e, depois, é difícil provar quem aprovou o quê, sob qual regra e quando.
+
+\paragraph{Objetivo.} Garantir que nenhuma alteração sensível em um ato dependa de uma pessoa só, e que tudo fique provado. Os objetivos específicos são:
+\begin{enumerate}[label=(\roman*)]
+  \item exigir mais de uma aprovação, conforme a gravidade da operação, com aprovadores independentes entre si;
+  \item prender cada aprovação ao conteúdo exato do pedido e do ato, de forma que qualquer alteração a invalide;
+  \item registrar cada passo de forma que qualquer adulteração da trilha seja detectável por um auditor que não confia no serviço;
+  \item usar um classificador de risco para pedir mais cuidado em pedidos suspeitos, sem que ele possa reduzir o rigor mínimo definido pelas regras.
+\end{enumerate}
+
+\paragraph{Contribuições.} (a) Um catálogo de operações críticas do registro civil com três níveis, definido por impacto, reversibilidade e competência; (b) um protocolo de aprovação assinada que vincula a decisão ao hash canônico do pedido e do ato e é reverificado na transação de escrita; (c) um ledger com hash encadeado, árvore de Merkle no formato do Certificate Transparency e checkpoints copiados para uma testemunha, com verificador independente; (d) a integração de um classificador calibrado pela regra \emph{nível final = máximo entre o nível mínimo e a sugestão}, avaliada também contra manipulação; e (e) uma avaliação que liga cada ameaça do modelo de ameaça a um teste executável.
+
+O restante do artigo está organizado assim: a Seção~\ref{sec:contexto} apresenta o contexto e os trabalhos relacionados; a Seção~\ref{sec:metodo}, a metodologia; a Seção~\ref{sec:impl}, a arquitetura e a implementação; a Seção~\ref{sec:result}, os resultados; a Seção~\ref{sec:limites}, as dificuldades e limitações; e a Seção~\ref{sec:conclusao}, as conclusões.
+
+% =====================================================================
+\section{Contexto e trabalhos relacionados}\label{sec:contexto}
+% =====================================================================
+
+\paragraph{Controle por mais de uma pessoa.} Exigir mais de uma pessoa para atos críticos é prática consolidada: o princípio dos quatro olhos, o controle dual em operações bancárias, a separação de funções e os esquemas M-de-N na custódia de chaves. No registro civil brasileiro, porém, a retificação administrativa de erro evidente é feita pelo próprio oficial, sem autorização judicial nem manifestação do Ministério Público (Lei 6.015/73, art.~110) \cite{lei6015}. Qualquer exigência adicional é, portanto, um controle mais forte que o mínimo legal, e deve ser proporcional ao impacto da operação.
+
+\paragraph{Porte das serventias.} Um controle por várias pessoas precisa caber na realidade das serventias. Levantamentos da ANOREG/BR indicam que 39,84\% das serventias têm entre 1 e 5 funcionários \cite{anoreg2025}, número que chega a 48,7\% na pesquisa de 2026 (425 respostas) \cite{anoreg2026}. Em muitas delas, só o oficial e um substituto podem aprovar, o que motivou a exceção de quórum descrita na Seção~\ref{sec:politica}.
+
+\paragraph{Logs de transparência.} O Certificate Transparency (RFC 6962) \cite{rfc6962} mostrou que um registro somente de acréscimo, organizado como árvore de Merkle \cite{merkle} e com checkpoints assinados da raiz, permite detectar adulteração sem confiar no operador do log, e que provas de inclusão de tamanho logarítmico permitem a um auditor conferir um evento sem baixar o log inteiro. A prova de conceito adota o mesmo formato de árvore e testa a implementação contra os vetores de teste do Certificate Transparency.
+
+\paragraph{Assinaturas e calibração.} As assinaturas usam Ed25519 (RFC 8032) \cite{rfc8032}. Para o classificador, a qualidade das probabilidades é medida pelo escore de Brier \cite{brier} e pelo erro esperado de calibração (ECE) com diagrama de confiabilidade \cite{guo}, usando a implementação de calibração do scikit-learn \cite{sklearn}.
+
+\paragraph{Dados pessoais.} Como os atos contêm dados pessoais e, em alguns casos, sensíveis (filiação, gênero, adoção), a trilha de auditoria deve seguir o princípio da necessidade da LGPD \cite{lgpd}: o ledger guarda hashes e metadados, nunca o conteúdo.
+
+% =====================================================================
+\section{Metodologia}\label{sec:metodo}
+% =====================================================================
+
+\paragraph{Processo de desenvolvimento.} Cada incremento partiu de uma etapa de descoberta e de especificações funcional e técnica aprovadas, com critérios de aceite rastreados até tarefas, testes e commits. O núcleo de segurança (quórum, assinatura, ledger) foi construído antes da IA. Os testes rodam contra um PostgreSQL real, com relógio injetável, e usam mocks apenas para a API externa do REF.
+
+\paragraph{Modelo de ameaça.} Foram considerados seis adversários: o solicitante, um aprovador malicioso, um insider com acesso à aplicação, o administrador do banco (incluindo o superusuário), o operador do serviço e um atacante externo. Os ativos protegidos são a integridade do ledger, o vínculo entre aprovação e conteúdo, as chaves do serviço e do modelo, a disponibilidade da execução e os dados pessoais.
+
+\paragraph{Catálogo de avaliação.} Cada ameaça virou um item de catálogo com o controle esperado e o teste exato que o comprova, em três categorias: \emph{falha} (o sistema perde ou recebe dados inconsistentes), \emph{ataque} (um adversário tenta contornar um controle) e \emph{risco aceito} (um controle que não existe, com um teste que documenta o comportamento atual). Um script executa a suíte, cruza cada item com o resultado real do pytest e só considera a avaliação completa se nenhum item falhar, for pulado ou ficar sem teste. Assim, a fonte do resultado é o teste, e não a descrição do catálogo.
+
+\paragraph{Dados.} Os atos seguem o esquema \texttt{AtoNoDetalhe} da API do REF, confirmado pela especificação OpenAPI. A captura de atos reais do ambiente de homologação foi tentada, mas o token disponível não tinha atos; por isso a prova de conceito usa um conjunto de atos fictícios no mesmo formato. Para o classificador, um gerador produz solicitações reproduzíveis por semente. O nível mínimo de cada solicitação vem da mesma função da política; o rótulo de risco vem de uma função latente distinta, documentada no código, que soma ao nível mínimo efeitos de pedido fora do expediente, volume nas últimas 24 horas, recusas nos últimos 30 dias, conflitos sobre as pessoas do ato e ruído gaussiano, e nunca fica abaixo do mínimo. O modelo final usa 10.000 solicitações (semente 42), divididas em 60\% para treino, 20\% para validação e 20\% para teste (2.021 solicitações); no conjunto de teste, 25,3\% dos rótulos ficam acima do nível mínimo.
+
+\paragraph{Métricas.} Segurança: taxa de detecção de alteração de conteúdo, bloqueio de reutilização, bloqueio de aprovações indevidas, detecção de adulteração do ledger e violações do nível mínimo (meta: 100\%, 100\%, 100\%, 100\% e zero). IA: F1 por classe, Brier, ECE, ganho de acurácia sobre o nível mínimo, precisão e recall das elevações e custo em aprovações. Desempenho: latência por nível, tamanho do ledger por operação e custo da verificação.
+
+% =====================================================================
+\section{Arquitetura e implementação}\label{sec:impl}
+% =====================================================================
+
+\subsection{Arquitetura}
+
+A solução é um gateway de governança entre quem solicita uma operação e o registro que a aplica (Figura~\ref{fig:arq}). Três decisões estruturam a arquitetura: (i) a confiança é dividida, porque o aprovador assina na própria máquina e o auditor verifica fora do serviço; (ii) o estado de cada operação é derivado dos eventos do ledger a cada consulta, nunca de uma coluna mutável; e (iii) o destino da operação é plugável, o que separa a governança do sistema de registro. Na prova de conceito, a API do REF é usada só para leitura (atos e conflitos), e a escrita é aplicada num registro local atrás da mesma interface, porque a escrita na API real não foi autorizada.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[
+  font=\small,
+  caixa/.style={draw=black!70,rounded corners=2pt,align=center,minimum height=10mm,inner sep=2mm,fill=white},
+  ext/.style={caixa,fill=black!5},
+  seta/.style={-{Stealth[length=2mm]},black!75},
+  node distance=6mm and 9mm]
+  \node[ext] (sol) {Solicitante\\\footnotesize (escrevente)};
+  \node[ext,below=of sol] (apr) {CLI do aprovador\\\footnotesize chave privada local};
+  \node[caixa,right=30mm of sol,yshift=-8mm,minimum width=52mm,minimum height=30mm,anchor=west] (gw) {};
+  \node[anchor=north] at (gw.north) {\textbf{Gateway de governança}};
+  \node[caixa,anchor=north west,minimum width=23mm] (api) at ([xshift=2mm,yshift=-6mm]gw.north west) {API HTTP\\\footnotesize JWT, papel};
+  \node[caixa,anchor=north east,minimum width=23mm] (pol) at ([xshift=-2mm,yshift=-6mm]gw.north east) {Política\\\footnotesize e IA};
+  \node[caixa,anchor=south,minimum width=48mm,minimum height=8mm] (svc) at ([yshift=2mm]gw.south) {Serviço: criar, aprovar, executar};
+  \node[ext,right=12mm of gw.east,yshift=10mm,anchor=west] (db) {PostgreSQL\\\footnotesize ledger e pedidos};
+  \node[ext,below=5mm of db] (reg) {Registro\\\footnotesize (REF: leitura)};
+  \node[ext,below=5mm of reg] (ck) {Checkpoints\\\footnotesize + testemunha};
+  \node[ext,below=10mm of apr] (aud) {Verificador\\\footnotesize independente};
+  \draw[seta] (sol.east) -- (api.west |- sol.east);
+  \draw[seta] (apr.east) -- node[below,font=\scriptsize,align=center]{envelope\\assinado} (gw.west |- apr.east);
+  \draw[seta] (gw.east |- db.west) -- (db.west);
+  \draw[seta] (gw.east |- reg.west) -- (reg.west);
+  \draw[seta] (gw.south east) -- (ck.west);
+  \draw[seta] (ck.south) |- node[below,pos=0.75,font=\footnotesize]{checkpoints e exportação pública do ledger} (aud.east);
+\end{tikzpicture}
+\caption{Componentes. A CLI dos aprovadores e o verificador rodam fora do gateway; os checkpoints ficam fora do banco, com uma cópia numa testemunha que o serviço nunca lê.}
+\label{fig:arq}
+\end{figure}
+
+\begin{table}[ht]
+\centering\small
+\caption{Componentes e tecnologias.}\label{tab:tec}
+\begin{tabularx}{\linewidth}{@{}P{3.3cm}LP{3.6cm}@{}}
+\toprule
+Componente & Responsabilidade & Tecnologia \\
+\midrule
+API HTTP & JWT com papel e serventia; respostas 401, 403 e 409 com o motivo do bloqueio; ledger e checkpoints públicos & FastAPI, Pydantic 2, PyJWT \\
+Serviço de governança & Cria, altera, decide, executa e cadastra aprovadores; todas as verificações em transação; checkpoints periódicos & Python 3.12, psycopg 3 \\
+Política e IA & Catálogo, nível mínimo, vagas, exceção de quórum; classificador carregado só com metadados assinados & scikit-learn, Ed25519 \\
+Ledger e checkpoints & Eventos encadeados e assinados; raiz de Merkle assinada em arquivo externo e na testemunha; provas de inclusão & PostgreSQL 16, SHA-256, Ed25519 \\
+CLI, verificador e página & Aprovador confere hashes e assina; auditor verifica offline e gera uma página estática da cadeia & cryptography, httpx, HTML e SVG \\
+Painel web & Interface local para operar os papéis, simular um insider, auditar e reproduzir a demonstração & FastAPI, HTML, CSS e JavaScript \\
+Implantação & Serviço e banco em contêineres, com um comando & Docker Compose \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+O código tem cerca de 2.540 linhas no núcleo, 1.390 no painel web e 2.600 em scripts de demonstração, avaliação e preparo do modelo (Tabela~\ref{tab:tec}).
+
+\subsection{Catálogo de operações e política de aprovação}\label{sec:politica}
+
+Cada operação é classificada por três critérios: (a) impacto sobre direitos (identidade civil, filiação, existência do ato); (b) reversibilidade; e (c) competência, isto é, se o oficial pratica o ato sozinho no mundo real, como na retificação do art.~110, ou se o efeito se aproxima de uma decisão judicial. O resultado é o catálogo da Tabela~\ref{tab:cat}. Uma retificação com campos de níveis diferentes recebe o maior nível, e uma alteração posterior do pedido só pode mudar valores, nunca os campos, para que a classificação feita na criação continue valendo.
+
+\begin{table}[ht]
+\centering\small
+\caption{Catálogo de operações críticas. As marcadas com * estão classificadas, mas não implementadas; seguiriam o mesmo mecanismo.}\label{tab:cat}
+\begin{tabularx}{\linewidth}{@{}P{1.1cm}LP{0.9cm}P{4.6cm}@{}}
+\toprule
+Código & Operação & Nível & Justificativa \\
+\midrule
+OP-01 & Retificação de atributo que não identifica a pessoa (naturalidade, hora e tipo de parto) & 1 & erro material sem efeito sobre identidade \\
+OP-02 & Retificação de atributo de identidade (nome, sexo, data de nascimento, CPF) & 2 & altera a identidade civil \\
+OP-03 & Retificação de filiação (dados dos genitores) & 3 & altera parentesco; efeitos de família e sucessão \\
+OP-04 & Cancelamento de ato & 3 & extingue os efeitos do registro \\
+OP-05 & Cadastro de aprovador & 3 & define quem aprova; burlá-lo anula o quórum \\
+OP-06* & Reconhecimento de paternidade ou maternidade & 3 & cria vínculo de filiação \\
+OP-07* & Alteração de prenome e gênero & 2 & altera identidade; dado sensível \\
+OP-08* & Divórcio ou separação & 2 & altera estado civil \\
+OP-09* & Certidão de inteiro teor com dados restritos & 2 & expõe dados protegidos \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+A aprovação é organizada em \emph{vagas}, e o quórum é atingido quando todas estão ocupadas por pessoas distintas. No nível 1, há uma vaga para o oficial ou o substituto da serventia titular do ato; no nível 2, uma vaga para cada um; no nível 3, as duas mais uma vaga para um \emph{registrador externo}, isto é, o oficial registrador de outra serventia, fora da hierarquia da serventia titular. Pela Lei 8.935/94, ``registrador'' é o próprio oficial titular de uma serventia \cite{lei8935}; um registrador de fora conhece o ato e o procedimento, responde pela própria delegação e não está subordinado ao oficial que aprova o pedido. Esse papel é um controle proposto por este trabalho, não uma exigência atual do REF nem da lei. Ele não exige mudança no REF: a escrita no ato continua exclusiva da serventia titular, e o registrador externo apenas autoriza no gateway.
+
+\paragraph{Exceção de quórum.} Numa serventia em que só o oficial e um substituto aprovam, um pedido de nível 2 feito pelo substituto nunca chegaria ao quórum, porque a vaga de substituto não teria outro ocupante. Nesse caso, e só nele, o solicitante ocupa a vaga do próprio papel com uma aprovação assinada como qualquer outra; as demais vagas continuam exigindo outras pessoas. A decisão é tomada e gravada no ledger na criação da operação, não existe no nível 1, e a execução sempre exige a aprovação de alguém diferente do solicitante. O efeito é uma independência menor nas serventias pequenas, que é discutida na Seção~\ref{sec:limites}.
+
+\subsection{Aprovação assinada e execução}
+
+Na criação, o serviço confere que o solicitante pertence à serventia dona do ato, ensaia a operação sobre uma cópia do ato, classifica o pedido pelo catálogo e, com o modelo válido, calcula os sinais de contexto e aplica a sugestão da IA. O evento \texttt{operacao\_criada} grava o hash canônico do pedido e do ato, o código da operação, os níveis, as vagas, a exceção (ou a ausência dela), as regras acionadas e a sugestão da IA com sua explicação.
+
+A aprovação acontece numa CLI na máquina do aprovador. A CLI baixa a operação, recalcula os dois hashes e só assina se eles conferirem com o que o servidor declara; isso protege também contra um servidor que mente sobre o conteúdo. O envelope assinado contém operação, decisão, hashes, versão da política, finalidade, audiência, aprovador, um nonce, emissão e expiração. A chave privada nunca transita pelo serviço. O servidor confere aprovador ativo, assinatura, nonce, audiência, política, hashes, prazo, separação do solicitante, aprovador não repetido e adequação à vaga; qualquer falha desfaz a transação e grava um evento \texttt{tentativa\_bloqueada} com o motivo. Alterar o pedido invalida as aprovações anteriores.
+
+A execução ocorre numa única transação que reconfere o estado, o hash do conteúdo armazenado, cada aprovação no instante da execução (aprovador ainda ativo e na vaga), a presença de alguém diferente do solicitante e o estado do ato, antes de aplicar a alteração e gravar \texttt{operacao\_executada}, que inclui o hash do ato antes e depois. Um \texttt{UPDATE} direto no banco depois das aprovações é, portanto, barrado na execução.
+
+\paragraph{Cadastro governado.} Os aprovadores iniciais e os registradores externos entram por um processo inicial de implantação. Depois disso, cadastrar um aprovador é a operação OP-05: o pedido precisa de endossos assinados pelo oficial e pelo substituto da serventia do novo aprovador e por um registrador externo, cada um vinculado ao hash dos dados exatos do novo aprovador. Sem isso, um oficial poderia cadastrar um aprovador fictício e fechar o quórum sozinho.
+
+\subsection{Ledger, checkpoints e testemunha}
+
+Cada evento guarda o hash do anterior e é assinado pelo serviço. Os eventos são folhas de uma árvore de Merkle no formato do RFC 6962. Ao fim de cada operação, a cada 300 segundos se houver eventos novos e sob demanda, o serviço assina um checkpoint (tamanho, raiz, hash do último evento, instante) e o grava num arquivo fora do banco e numa testemunha, que o serviço nunca lê. Privilégios e triggers do banco impedem que a aplicação e o administrador comum apaguem eventos; contra o superusuário, que pode desligar triggers e reescrever tudo, a garantia vem do verificador.
+
+O verificador independente roda fora do serviço, a partir da exportação pública do ledger: confere a cadeia de hashes, as assinaturas, a raiz de Merkle contra cada checkpoint, as provas de inclusão e o uso correto da exceção de quórum, e compara o arquivo de checkpoints do servidor com a cópia da testemunha. Se o superusuário truncar o ledger e apagar também o arquivo de checkpoints do servidor, a cópia da testemunha ainda revela o truncamento.
+
+\subsection{Classificador de risco}
+
+O classificador é uma regressão logística padronizada, calibrada com \texttt{CalibratedClassifierCV}; a calibração isotônica foi escolhida na validação (Brier 0,174, contra 0,177 da sigmoide). Os atributos são calculados pelo sistema, não declarados pelo solicitante: nível mínimo, tipo de operação, papel, horário, volume de pedidos em 24 horas, recusas em 30 dias e conflitos registrados sobre as pessoas do ato. Finalidade e justificativa, que são texto livre do solicitante, nunca entram no vetor. A regra de integração é \emph{nível final = máximo(nível mínimo, sugestão)}: o erro do modelo vira custo (aprovações a mais), nunca brecha. O modelo só é carregado se seus metadados estiverem assinados com uma chave mantida fora do contêiner e o sha256 do arquivo conferir; caso contrário, vale só o nível mínimo. Probabilidades e contribuições de cada sinal vão ao ledger, como justificativa auditável da elevação.
+
+\subsection{Auditoria, painel e privacidade}
+
+Para o auditor, um script gera uma página estática da cadeia a partir da exportação pública, sem acesso ao banco: resumo da verificação, cadeia de eventos com o hash de cada um, checkpoints com a assinatura conferida, raiz de Merkle recalculada, prova de inclusão de um evento e linha do tempo de uma operação. Os campos passam por uma lista de permissão: aparecem código, níveis, vagas, exceção e sinais da IA, nunca nome, matrícula ou valores.
+
+Para a demonstração, um painel web local opera a prova de conceito pelos papéis da serventia (escrevente, oficial, substituto e registrador externo), simula um insider (troca de valor no banco, replay de aprovação, \texttt{DELETE}, truncamento e remoção do arquivo de checkpoints) e roda a demonstração em 66 passos, um a um ou em modo automático. Cada botão passa pelas mesmas rotas da API, com o token de quem age, e as aprovações são assinadas depois da conferência local dos hashes, como na CLI. Os botões não filtram nada: qualquer pessoa pode tentar qualquer ação, e quem decide é o gateway.
+
+O ledger guarda só hashes, um pseudônimo HMAC do ato e metadados; matrícula, valores e conteúdo ficam na tabela de pedidos e no registro, com acesso por serventia e papel. Segredos ficam em \texttt{.env} e arquivos com permissão 600, fora do versionamento, e nenhum dado produtivo é usado.
+
+% =====================================================================
+\section{Resultados e avaliação}\label{sec:result}
+% =====================================================================
+
+\subsection{Testes automatizados e catálogo de ameaças}
+
+A suíte tem 330 testes, todos aprovados contra PostgreSQL 16 em 01/12/2026: política, independência e exceção de quórum (66); cadastro, identidade e consultas (43); Merkle, checkpoints, testemunha e visualização (72); falhas e ataques (45); IA e avaliação (51); fluxo, CLI, demonstração e suporte (36); e painel web (17). O catálogo de avaliação tem 48 itens: 22 falhas, 23 ataques e 3 riscos aceitos. Os 45 itens de falha e ataque passaram, e os 3 riscos aceitos têm teste que documenta o comportamento declarado (Tabela~\ref{tab:cat-res}).
+
+\begin{table}[ht]
+\centering\small
+\caption{Resumo do catálogo de falhas e ataques.}\label{tab:cat-res}
+\begin{tabularx}{\linewidth}{@{}P{2.6cm}LP{4.2cm}@{}}
+\toprule
+Grupo & O que se tentou & Resultado \\
+\midrule
+Integridade & conteúdo ou ato alterados no banco; evento editado, removido, reordenado ou com assinatura trocada; truncamento; checkpoint e prova adulterados & execução bloqueada ou adulteração apontada pelo verificador \\
+Operação & duas execuções simultâneas; checkpoint ou testemunha indisponível; aprovador desativado; prazo vencido; nível 3 sem registrador externo & uma única execução; demais bloqueadas \\
+Modelo & modelo ausente, adulterado, sem assinatura ou sem chave pública & modelo recusado; vale o nível mínimo \\
+Aprovação & versão antiga, replay, reutilização, autoaprovação, papel fora da vaga, assinatura forjada, outra política, servidor que mente o hash, troca de campos para subir o nível & bloqueados, com o motivo no ledger \\
+Banco e servidor & superusuário desliga o trigger, edita, remove, recalcula hashes, trunca e apaga os checkpoints do servidor & detectado pelo verificador (o último caso, pela testemunha) \\
+Exceção de quórum & usar a exceção havendo outro aprovador do papel; no nível 1; ocupar duas vagas; executar só com o solicitante & bloqueados no serviço e apontados pelo verificador \\
+Riscos aceitos & conluio do quórum completo; mesma pessoa com dois cadastros; desativar o colega no banco para ganhar a exceção & documentados, sem controle técnico \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+A demonstração automática executa nove cenas, do caminho feliz ao truncamento por superusuário, incluindo a cena da IA, em que uma retificação de naturalidade (nível mínimo 1) pedida às 22h, com volume alto e um genitor com conflitos, é elevada ao nível 3 (probabilidade 0,72) e só executa com o registrador externo. Ao final, o ledger tem 48 eventos, 14 tentativas bloqueadas registradas com o motivo e 5 checkpoints, com cópia idêntica na testemunha.
+
+\subsection{Classificador de risco}
+
+No conjunto de teste (2.021 solicitações), o modelo obteve F1 de 0,920, 0,895 e 0,907 nos níveis 1, 2 e 3 (F1 macro 0,907), Brier multiclasse de 0,171 e ECE de 0,072, sem nenhuma violação do nível mínimo. O diagrama de confiabilidade (Figura~\ref{fig:conf}) mostra um modelo subconfiante em todas as faixas, com a maior diferença entre 0,5 e 0,6 (confiança média 0,56, acurácia 0,77). Como a sugestão usa a classe mais provável e não um limiar, isso não muda o nível sugerido, mas as probabilidades gravadas no ledger devem ser lidas como estimativas conservadoras.
+
+\begin{figure}[ht]
+\centering
+\begin{minipage}[t]{0.44\linewidth}\centering
+\begin{tikzpicture}
+\begin{axis}[width=\linewidth,height=\linewidth,xmin=0.5,xmax=1,ymin=0.5,ymax=1,
+  xlabel={confiança média},ylabel={acurácia observada},
+  label style={font=\footnotesize},tick label style={font=\scriptsize},
+  xtick={0.5,0.6,0.7,0.8,0.9,1},ytick={0.5,0.6,0.7,0.8,0.9,1},
+  /pgf/number format/use comma,grid=major,grid style={black!10}]
+\addplot[black!40,dashed,domain=0.5:1] {x};
+\addplot[black,mark=*,mark size=1.6pt,thick] coordinates
+  {(0.555,0.771) (0.658,0.708) (0.758,0.815) (0.842,0.943) (0.988,0.996)};
+\end{axis}
+\end{tikzpicture}
+\caption{Diagrama de confiabilidade no conjunto de teste; a diagonal tracejada é a calibração ideal.}\label{fig:conf}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.53\linewidth}\centering
+\begin{tikzpicture}
+\begin{axis}[xbar,width=0.62\linewidth,height=5.2cm,xmin=0,xmax=100,bar width=3.4mm,
+  ytick=data,symbolic y coords={combinado,outro escrevente,volume dividido,horário comercial,sem manipulação},
+  yticklabel style={font=\scriptsize},tick label style={font=\scriptsize},
+  xlabel={elevações necessárias obtidas (\%)},label style={font=\footnotesize},
+  nodes near coords,nodes near coords style={font=\scriptsize},
+  /pgf/number format/use comma,enlarge y limits=0.15,axis x line*=bottom,axis y line*=left]
+\addplot[fill=black!55,draw=none] coordinates
+  {(78,sem manipulação) (61,horário comercial) (65,volume dividido) (78,outro escrevente) (48,combinado)};
+\end{axis}
+\end{tikzpicture}
+\caption{Parcela das 511 elevações necessárias que a IA ainda obtém sob cada manipulação.}\label{fig:ria02}
+\end{minipage}
+\end{figure}
+
+\paragraph{Ganho sobre o nível mínimo.} Sozinhas, as regras acertam o nível em 74,7\% dos casos; com a IA, a acurácia sobe para 90,5\%. Das 511 solicitações que precisavam de mais rigor, 398 foram elevadas (recall de 77,9\%), com 45 elevações indevidas (precisão de 89,8\%) e 113 omitidas. O custo é de 0,24 aprovação extra por solicitação em média (1,80 para 2,04).
+
+\paragraph{Resistência à manipulação.} O solicitante não controla os sinais, mas pode agir para influenciá-los: pedir em horário comercial, espalhar os pedidos no tempo ou pedir que outro escrevente faça o pedido por ele (o que exige a cooperação dessa pessoa, porque o papel vem do token verificado). Aplicadas ao conjunto de teste, as táticas reduzem as elevações corretas (Figura~\ref{fig:ria02}); o ataque combinado derruba a taxa de elevação de 21,9\% para 12,2\% e evita 154 elevações, mas não produz nenhuma violação do nível mínimo. O pior caso para a defesa é voltar ao comportamento das regras, que já cumprem o catálogo.
+
+\subsection{Desempenho}
+
+\begin{table}[ht]
+\centering\small
+\caption{Custo por nível e custo da verificação (medidas em processo, sem rede).}\label{tab:desemp}
+\begin{tabular}{@{}cccccc@{\hspace{8mm}}cccc@{}}
+\toprule
+\multicolumn{6}{@{}c}{Custo por operação} & \multicolumn{4}{c@{}}{Verificação do ledger} \\
+\cmidrule(r{4mm}){1-6}\cmidrule{7-10}
+Nível & Aprovações & p50 & p95 & Eventos & Bytes & Eventos & Completa & Raiz & Prova \\
+\midrule
+1 & 1 & 75 ms & 97 ms & 3 & 2.972 & 100 & 21 ms & 0,16 ms & 224 B \\
+2 & 2 & 119 ms & 144 ms & 4 & 4.032 & 1.000 & 212 ms & 1,5 ms & 320 B \\
+3 & 3 & 151 ms & 172 ms & 5 & 5.191 & 10.000 & 2.119 ms & 15 ms & 448 B \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Cada aprovação acrescenta cerca de 40 ms, um evento e 1 KB por operação, incluindo a emissão do checkpoint (Tabela~\ref{tab:desemp}). A verificação completa cresce linearmente com o ledger (cerca de 0,2 ms por evento, dominada pelas assinaturas), enquanto a prova de inclusão cresce com $\log_2 n$: um auditor confirma um evento num ledger de 10.000 eventos com 448 bytes, sem baixar o ledger inteiro. Do ponto de vista de quem usa o REF, o custo relevante não é a latência, e sim a espera pelos aprovadores.
+
+\subsection{Análise crítica}
+
+\begin{table}[ht]
+\centering\small
+\caption{Metas e resultados.}\label{tab:metas}
+\begin{tabularx}{\linewidth}{@{}P{4.6cm}P{2.2cm}L@{}}
+\toprule
+Métrica & Meta & Resultado \\
+\midrule
+Detecção de alteração do conteúdo & 100\% & 100\%: entre aprovações, \texttt{UPDATE} no banco, ato alterado, troca de campos \\
+Bloqueio de reutilização & 100\% & 100\%: replay, outra operação, aprovação e endosso vencidos \\
+Aprovações indevidas bloqueadas & 100\% & 100\% dos casos do catálogo, inclusive abusos da exceção \\
+Detecção de adulteração do ledger & 100\% & 100\% para edição, remoção, reordenação e truncamento coberto por checkpoint \\
+Violações do nível mínimo & 0 & 0, inclusive sob as quatro manipulações \\
+Qualidade da IA & reportar & F1 macro 0,907; Brier 0,171; ECE 0,072 \\
+Ganho sobre o mínimo & reportar & acurácia de 0,747 para 0,905; +0,24 aprovação \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+As metas de segurança foram cumpridas nos cenários testados (Tabela~\ref{tab:metas}). A contribuição mais sólida é o vínculo entre aprovação e conteúdo, somado a uma trilha que um auditor verifica sem confiar no serviço: essas garantias são criptográficas e foram testadas contra o superusuário do banco. O quórum, por outro lado, é uma garantia organizacional: aumenta o número de pessoas que precisam cooperar, mas não impede o conluio, e só vale se o gateway for o único caminho de escrita no REF.
+
+Sobre a IA, é preciso cautela. Nos dados sintéticos, a função que gera o rótulo é conhecida, e aplicá-la diretamente seria melhor que o modelo. O que a prova de conceito demonstra é o mecanismo: como incluir um classificador numa decisão de segurança sem que ele vire um ponto de falha. A regra de só elevar faz o erro do modelo virar custo, e a avaliação de manipulação confirma que um atacante consegue, no máximo, voltar às regras. O ganho real dependeria de sinais com relação verdadeira com fraude, que a prova de conceito não tem.
+
+% =====================================================================
+\section{Dificuldades e limitações}\label{sec:limites}
+% =====================================================================
+
+\paragraph{Dificuldades encontradas.} Os principais problemas surgiram dos próprios testes adversariais e da confrontação com o funcionamento real do registro civil:
+\begin{itemize}
+  \item A ideia inicial de exigir aprovadores de serventias distintas conflitava com a exclusividade da serventia dona do ato. A solução foi a independência proporcional ao nível, com um aprovador externo à serventia no nível 3.
+  \item Um oficial podia cadastrar aprovadores e fechar o quórum sozinho; o cadastro virou operação crítica, com endossos assinados.
+  \item Uma alteração podia trocar os campos de uma operação de nível 1 por um campo de identidade e executá-la com uma só aprovação; tipo e campos passaram a ser fixos desde a criação.
+  \item O sha256 do modelo não protegia contra quem reescrevesse o arquivo e os metadados juntos; os metadados passaram a ser assinados com uma chave fora do contêiner.
+  \item Nas serventias com só oficial e substituto, quem pedia uma operação de nível 2 ou 3 a travava; daí a exceção de quórum.
+  \item Um truncamento posterior ao último checkpoint passava despercebido; vieram o checkpoint periódico e a testemunha.
+  \item O ambiente de homologação do REF não tinha atos para o token disponível, e a escrita na API não foi autorizada; a prova de conceito usa atos fictícios no mesmo formato e um executor local atrás da mesma interface.
+\end{itemize}
+
+\paragraph{Limitações.}
+\begin{itemize}
+  \item \textbf{Só protege o que passa pelo gateway.} Hoje o REF aceita a escrita com o token da serventia; numa implantação real, a escrita teria de ficar restrita ao gateway.
+  \item \textbf{Conluio.} Se todos os aprovadores exigidos combinarem, a operação passa; o controle eleva o custo do ataque, mas não o elimina. A mesma pessoa com dois cadastros também não é detectada.
+  \item \textbf{Serventias pequenas.} Com a exceção de quórum, uma serventia de duas pessoas fica, no nível 2, com uma única aprovação além da de quem pede. Além disso, quem tem acesso direto ao banco pode desativar o colega do mesmo papel antes de pedir, para ganhar a exceção; como a desativação de aprovadores não passa pelo ledger, o verificador confere o uso da exceção, mas não a elegibilidade.
+  \item \textbf{Checkpoints.} Eventos posteriores ao último checkpoint ficam fora da detecção de truncamento, numa janela de até 300 segundos. Na prova de conceito, a testemunha fica na mesma máquina, e quem controla o host apaga as duas cópias; quem tem a chave do serviço ainda pode assinar checkpoints falsos.
+  \item \textbf{Federação simulada.} As serventias e os registradores externos são atributos e chaves dentro de um único serviço; a identidade usa JWT emitido localmente, o carimbo de tempo é do próprio serviço e as chaves ficam em arquivos, sem HSM.
+  \item \textbf{Dados sintéticos.} O desempenho do classificador não se transfere automaticamente para operações reais.
+  \item \textbf{Escopo jurídico.} A prova de conceito não determina validade jurídica, não conclui fraude e não acusa ninguém; a supervisão humana é obrigatória. A exceção de quórum e o registrador externo no nível 3 são decisões de política que precisam ser validadas com serventias e corregedorias.
+  \item \textbf{Tempo de resposta.} O pedido demora mais, porque espera os aprovadores; esse custo não foi medido com usuários reais.
+\end{itemize}
+
+% =====================================================================
+\section{Conclusões}\label{sec:conclusao}
+% =====================================================================
+
+Este trabalho mostrou que é possível acrescentar ao REF uma camada de governança em que nenhuma alteração sensível de um ato depende de uma pessoa só e em que tudo fica provado, sem mudar o núcleo do REF: a escrita continua exclusiva da serventia titular, e o gateway apenas condiciona essa escrita a um quórum proporcional à criticidade. As garantias criptográficas (aprovação presa ao conteúdo e trilha verificável de fora) resistiram a todos os ataques do catálogo, inclusive os do superusuário do banco, a um custo de dezenas de milissegundos por operação. O classificador de risco, restrito a elevar o rigor, identificou 78\% das elevações necessárias nos dados sintéticos e, sob manipulação, degradou de forma controlada, sem nunca reduzir o rigor abaixo das regras.
+
+\paragraph{Aprendizados.} Três lições se destacam. Primeiro, o desenho de segurança precisa caber na realidade das serventias: um quórum que trava quase metade delas não seria adotado, e a exceção de quórum mostrou que disponibilidade e independência competem. Segundo, ligar cada ameaça a um teste executável revelou falhas que a revisão do desenho não mostrava, como a troca de campos para mudar o nível. Terceiro, um componente de IA numa decisão de segurança é mais útil quando sua influência é limitada por construção: a pergunta deixa de ser ``o modelo erra?'' e passa a ser ``quanto custa quando ele erra?''.
+
+\paragraph{Ajustes a partir do Workshop.} A apresentação no Workshop Acadêmico do Registro Civil, para um público de juristas e usuários do REF, trouxe três sugestões. A primeira foi incorporada: o terceiro aprovador do nível 3, antes modelado como um corregedor, passou a ser um registrador externo, porque o responsável numa instância acima da serventia é sempre um registrador, e um juiz dificilmente aprovaria retificação por retificação. A mudança foi feita no código, nos testes, na documentação e nas evidências, sem alterar o mecanismo de vagas. As outras duas mudam o comportamento do sistema e ficaram como trabalhos futuros: (a) na exceção de quórum, entregar a vaga sem ocupante a uma auditoria externa em vez do próprio solicitante, o que devolveria às serventias pequenas a independência que a exceção reduz; e (b) notificar possíveis fraudes em tempo real. Os gatilhos dessa notificação já existem no ledger (tentativas bloqueadas, elevações feitas pela IA e divergência entre os checkpoints do servidor e da testemunha); falta definir quem recebe o aviso, por qual canal e com quais dados, sem expor dados pessoais.
+
+\paragraph{Trabalhos futuros.} (i) Validar as regras de aprovação, em especial a exceção de quórum e o registrador externo no nível 3, com serventias e corregedorias; (ii) incluir as averbações já classificadas (reconhecimento de paternidade, prenome e gênero, divórcio) e outros tipos sensíveis da API do REF, como adoção e nulidade de casamento; (iii) manter a testemunha em outra instituição, com chave própria que coassine os checkpoints, e adotar carimbo de tempo (RFC 3161) e HSM; (iv) registrar a desativação de aprovadores no ledger, o que fecharia o risco da exceção; (v) atribuir a vaga da exceção de quórum a uma auditoria externa; (vi) notificar em tempo real tentativas bloqueadas, elevações da IA e divergências da testemunha; (vii) testar a IA com dados reais; e (viii) restringir a escrita no REF ao sistema de aprovação, que é a recomendação central deste trabalho.
+
+\section*{Disponibilidade do código}
+
+O código-fonte, os testes, os scripts de demonstração e avaliação, a configuração do Docker Compose e as evidências estão em \repo. O arquivo \texttt{README.md} descreve os requisitos e a instalação. Em resumo: \texttt{docker compose up} sobe o serviço e o banco; \texttt{python -m pytest} roda os 330 testes; \texttt{scripts/preparar\_modelo.py} treina e assina o modelo; \texttt{scripts/demo.py} executa a demonstração automática; \texttt{scripts/avaliacao.py} gera o catálogo de avaliação; e \texttt{python -m ref04.painel} abre o painel web em \texttt{http://127.0.0.1:8080}.
+
+\begin{thebibliography}{99}
+\small
+\bibitem{anoreg2025} ANOREG/BR. Raio-X dos Cartórios: 39\% das serventias possuem entre 1 e 5 funcionários. 2025. Disponível em: \url{https://www.anoreg.org.br/site/raio-x-dos-cartorios-39-das-serventias-possuem-entre-1-e-5-funcionarios/}.
+\bibitem{anoreg2026} ANOREG/BR. Raio-X dos Cartórios: resultados da pesquisa 2026. 2026. Disponível em: \url{https://raiox.anoreg.org.br/pesquisa/2026}.
+\bibitem{lei6015} BRASIL. Lei nº 6.015, de 31 de dezembro de 1973. Dispõe sobre os registros públicos, e dá outras providências. Art. 110.
+\bibitem{lei8935} BRASIL. Lei nº 8.935, de 18 de novembro de 1994. Regulamenta o art. 236 da Constituição Federal, dispondo sobre serviços notariais e de registro (Lei dos Cartórios).
+\bibitem{lgpd} BRASIL. Lei nº 13.709, de 14 de agosto de 2018. Lei Geral de Proteção de Dados Pessoais (LGPD).
+\bibitem{brier} BRIER, G. W. Verification of forecasts expressed in terms of probability. \emph{Monthly Weather Review}, v. 78, n. 1, p. 1-3, 1950.
+\bibitem{guo} GUO, C.; PLEISS, G.; SUN, Y.; WEINBERGER, K. Q. On calibration of modern neural networks. In: \emph{International Conference on Machine Learning (ICML)}, 2017.
+\bibitem{rfc8032} JOSEFSSON, S.; LIUSVAARA, I. \emph{Edwards-Curve Digital Signature Algorithm (EdDSA)}. RFC 8032. IETF, 2017.
+\bibitem{rfc6962} LAURIE, B.; LANGLEY, A.; KASPER, E. \emph{Certificate Transparency}. RFC 6962. IETF, 2013.
+\bibitem{merkle} MERKLE, R. C. A digital signature based on a conventional encryption function. In: \emph{Advances in Cryptology (CRYPTO '87)}. Springer, 1988.
+\bibitem{sklearn} PEDREGOSA, F. et al. Scikit-learn: machine learning in Python. \emph{Journal of Machine Learning Research}, v. 12, p. 2825-2830, 2011.
+\bibitem{refapi} REGISTRO ELETRÔNICO FEDERADO. Especificação OpenAPI do núcleo autoritativo (ambiente de homologação). 2026.
+\end{thebibliography}
+
+\end{document}
